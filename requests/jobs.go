@@ -13,7 +13,7 @@ import (
 
 var backlogSweepJob = schedule.RegisterJob(
 	"Request Backlog Sweep",
-	"Moves open requests that stopped moving into the backlog, recording why each one stalled. Members pull them back from /community/requests?tab=backlog.",
+	"Moves open requests that stopped moving into the backlog, recording why each one stalled. Members pull them back from "+listURL+"?tab=backlog.",
 ).MarkWrites()
 
 // backlogSweeper shelves requests that have stopped moving.

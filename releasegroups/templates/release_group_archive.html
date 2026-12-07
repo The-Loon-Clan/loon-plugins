@@ -98,14 +98,16 @@
                                 <a href="/release/{{deref64 .OurNzbID}}" class="tag arch-badge-avail fs-3xs text-decoration-none">&#10003; Available</a>
                                 {{else}}
                                 {{/* Inline request form. POSTs into the existing
-                                     /community/requests handler with the cached
+                                     request-board handler (requests.Base +
+                                     "/requests" -- a sibling plugin, so the
+                                     path is spelled out here) with the cached
                                      nekoBT metadata pre-filled — the handler
                                      dedups on info_hash so a double-click is
                                      safe. Anonymous viewers see a disabled
                                      button with a tooltip; the redirect would
                                      bounce them through login anyway. */}}
                                 {{if $.User}}
-                                <form method="POST" action="/community/requests" class="d-inline">
+                                <form method="POST" action="/community/v2/requests" class="d-inline">
                                     <input type="hidden" name="_csrf"      value="{{$.CSRFToken}}">
                                     <input type="hidden" name="title"      value="{{.Title}}">
                                     <input type="hidden" name="nyaa_url"   value="https://nekobt.to/torrents/{{.NekobtTorrentID}}">

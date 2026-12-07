@@ -71,10 +71,10 @@ func (p *Plugin) Provision(c *core.Core) error {
 		return fmt.Errorf("requests: Core.Router.Engine() is nil")
 	}
 
-	// Historical paths, kept exactly: host code links into them
-	// (/community/broken's alternatives panel, upload redirects), and the
-	// host's page-policy table covers /community/calendar/* by prefix.
-	g := engine.Group("/community")
+	// The board, under Base. See paths.go for why it is versioned; the
+	// host's page-policy table needs a rule for each of these prefixes, and
+	// page-audit -check fails until it has one.
+	g := engine.Group(Base)
 	g.Use(c.Auth.Authenticate()...)
 	g.GET("/requests", p.handlers.RequestsPage)
 	g.GET("/request/:id", p.handlers.RequestDetail)
@@ -92,9 +92,32 @@ func (p *Plugin) Provision(c *core.Core) error {
 	g.GET("/requests/search", p.handlers.SearchTorrents)
 	g.GET("/requests/lookup", p.handlers.LookupAnime)
 	g.GET("/requests/existing", p.handlers.ExistingReleases)
+
+	// The pre-v2 paths. Every one redirects to its v2 twin — pages with a
+	// 302 that drops ?title=, everything else with a 307 that keeps the
+	// method and body — so nothing is ever served at a legacy URL. Listed
+	// out rather than looped so page-audit can read each path.
+	legacy := engine.Group(LegacyBase)
+	legacy.Use(c.Auth.Authenticate()...)
+	legacy.GET("/requests", legacyPageRedirect)
+	legacy.GET("/request/:id", legacyPageRedirect)
+	legacy.POST("/requests", legacyMethodRedirect)
+	legacy.POST("/requests/:id/edit", legacyMethodRedirect)
+	legacy.POST("/requests/:id/delete", legacyMethodRedirect)
+	legacy.POST("/requests/bulk-delete", legacyMethodRedirect)
+	legacy.POST("/requests/:id/fulfill", legacyMethodRedirect)
+	legacy.POST("/requests/:id/retry", legacyMethodRedirect)
+	legacy.POST("/requests/:id/unpark", legacyMethodRedirect)
+	legacy.POST("/requests/:id/requeue", legacyMethodRedirect)
+	legacy.POST("/requests/:id/vote", legacyMethodRedirect)
+	legacy.POST("/requests/:id/boost", legacyMethodRedirect)
+	legacy.GET("/requests/scrape", legacyMethodRedirect)
+	legacy.GET("/requests/search", legacyMethodRedirect)
+	legacy.GET("/requests/lookup", legacyMethodRedirect)
+	legacy.GET("/requests/existing", legacyMethodRedirect)
 	// The calendar page's torrent search shares the board's search
-	// backends; the path is historical.
-	g.GET("/calendar/search", p.handlers.SearchNekoBT)
+	// backends but was never a request page, so it did not move.
+	legacy.GET("/calendar/search", p.handlers.SearchNekoBT)
 
 	return nil
 }

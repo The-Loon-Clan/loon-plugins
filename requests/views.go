@@ -48,6 +48,8 @@ func parseTemplates() error {
 		// three numbers. Absent, wrong-typed and zero all answer 0, which
 		// {{with}} then renders as no pill at all.
 		"tabCount": tabCount,
+		// The board's prefix (paths.go), so no template spells it out.
+		"reqBase": func() string { return Base },
 	}).ParseFS(pageFS, "templates/*.html")
 	if err != nil {
 		return fmt.Errorf("requests: parse templates: %w", err)

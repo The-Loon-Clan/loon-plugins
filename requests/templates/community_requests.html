@@ -23,7 +23,7 @@
              showing "request submitted" weeks later. */}}
         {{if .JustCreatedID}}
         <div id="request-submitted-banner" class="alert alert-success alert-dismissible fade show" role="alert" style="margin-bottom:1rem;">
-            Your request is in the queue. <a href="/community/request/{{.JustCreatedID}}" style="color:inherit;text-decoration:underline;">View it</a> or keep browsing below.
+            Your request is in the queue. <a href="{{reqBase}}/request/{{.JustCreatedID}}" style="color:inherit;text-decoration:underline;">View it</a> or keep browsing below.
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
         <script>setTimeout(function(){ var b = document.getElementById('request-submitted-banner'); if (b) b.style.display = 'none'; }, 6000);</script>
@@ -45,7 +45,7 @@
                     {{if .Anime}}Requests for <a href="/anime/{{.Anime.AID}}" style="color:var(--text-primary);">{{.Anime.Title}}</a>
                     {{else}}Requests{{end}}
                 </h2>
-                {{if .Anime}}<a href="/community/requests" style="font-size:0.78rem;color:var(--text-muted);">&#8592; All Requests</a>{{end}}
+                {{if .Anime}}<a href="{{reqBase}}/requests" style="font-size:0.78rem;color:var(--text-muted);">&#8592; All Requests</a>{{end}}
             </div>
             <div class="d-flex gap-2">
                 {{/* Cover/list toggle — same UX as /new-releases. Pref is
@@ -98,7 +98,7 @@
             <div class="card">
                 <div class="card-header" style="font-size:0.85rem;color:var(--text-muted);">New Request</div>
                 <div class="card-body">
-                    <form method="POST" action="/community/requests" id="request-form">
+                    <form method="POST" action="{{reqBase}}/requests" id="request-form">
                         <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
                         <div class="mb-3">
                             <label for="field-request-title" class="form-label" style="font-size:0.85rem;">Title <span class="text-danger">*</span></label>
@@ -337,19 +337,19 @@
              */}}
         <ul class="nav tabs mb-3">
             <li class="nav-item">
-                <a class="nav-link {{if or (not .Tab) (eq .Tab "open")}}active{{end}}" href="/community/requests" title="Requests members asked for, one at a time">Member Requests{{with tabCount .TabCounts "open"}} <span class="tab-count">{{.}}</span>{{end}}</a>
+                <a class="nav-link {{if or (not .Tab) (eq .Tab "open")}}active{{end}}" href="{{reqBase}}/requests" title="Requests members asked for, one at a time">Member Requests{{with tabCount .TabCounts "open"}} <span class="tab-count">{{.}}</span>{{end}}</a>
             </li>
             <li class="nav-item">
-                <a class="nav-link {{if eq .Tab "sourcing"}}active{{end}}" href="/community/requests?tab=sourcing" title="Members' requests with no torrent and no release — somebody has to go find these">Needs Sourcing{{with tabCount .TabCounts "sourcing"}} <span class="tab-count">{{.}}</span>{{end}}</a>
+                <a class="nav-link {{if eq .Tab "sourcing"}}active{{end}}" href="{{reqBase}}/requests?tab=sourcing" title="Members' requests with no torrent and no release — somebody has to go find these">Needs Sourcing{{with tabCount .TabCounts "sourcing"}} <span class="tab-count">{{.}}</span>{{end}}</a>
             </li>
             <li class="nav-item">
-                <a class="nav-link {{if eq .Tab "automated"}}active{{end}}" href="/community/requests?tab=automated" title="Filed by the feed importer, the dead-release resurrector, or a bulk import — not by somebody asking">Auto-filed{{with tabCount .TabCounts "automated"}} <span class="tab-count">{{.}}</span>{{end}}</a>
+                <a class="nav-link {{if eq .Tab "automated"}}active{{end}}" href="{{reqBase}}/requests?tab=automated" title="Filed by the feed importer, the dead-release resurrector, or a bulk import — not by somebody asking">Auto-filed{{with tabCount .TabCounts "automated"}} <span class="tab-count">{{.}}</span>{{end}}</a>
             </li>
             <li class="nav-item">
-                <a class="nav-link {{if eq .Tab "backlog"}}active{{end}}" href="/community/requests?tab=backlog" title="Requests that stopped moving — nothing was deleted, and anyone can ask for one back">Backlog{{with .BacklogTotal}} <span class="tab-count">{{.}}</span>{{end}}</a>
+                <a class="nav-link {{if eq .Tab "backlog"}}active{{end}}" href="{{reqBase}}/requests?tab=backlog" title="Requests that stopped moving — nothing was deleted, and anyone can ask for one back">Backlog{{with .BacklogTotal}} <span class="tab-count">{{.}}</span>{{end}}</a>
             </li>
             <li class="nav-item">
-                <a class="nav-link {{if eq .Tab "feed"}}active{{end}}" href="/community/requests?tab=feed" title="Latest torrents observed across nyaa, tokyotosho, and nekobt feeds — including ones the bot skipped">Feed</a>
+                <a class="nav-link {{if eq .Tab "feed"}}active{{end}}" href="{{reqBase}}/requests?tab=feed" title="Latest torrents observed across nyaa, tokyotosho, and nekobt feeds — including ones the bot skipped">Feed</a>
             </li>
         </ul>
 
@@ -357,7 +357,7 @@
         {{/* ── Feed tab — newest torrents from all three sites ── */}}
         <div class="card mb-3">
             <div class="card-body py-2">
-                <form method="GET" action="/community/requests" class="d-flex flex-wrap align-items-center gap-2" style="font-size:0.78rem;">
+                <form method="GET" action="{{reqBase}}/requests" class="d-flex flex-wrap align-items-center gap-2" style="font-size:0.78rem;">
                     <input type="hidden" name="tab" value="feed">
                     <span style="color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:600;">Source</span>
                     <select name="source" class="form-select form-select-sm" style="width:auto;font-size:0.78rem;" aria-label="Source" onchange="this.form.submit()">
@@ -482,7 +482,7 @@
                                      state without the link. */}}
                                 <span class="badge bg-success" style="font-size:0.62rem;">✓ NZB</span>
                             {{else if .RequestID}}
-                                <a href="/community/request/{{deref64 .RequestID}}" class="badge bg-info bg-opacity-50 text-info" style="font-size:0.62rem;text-decoration:none;" title="View request">queued</a>
+                                <a href="{{reqBase}}/request/{{deref64 .RequestID}}" class="badge bg-info bg-opacity-50 text-info" style="font-size:0.62rem;text-decoration:none;" title="View request">queued</a>
                             {{else}}
                                 <button type="button" class="button button--outlined button--micro feed-request-btn" title="Queue this immediately"
                                         data-title="{{.Title}}"
@@ -592,7 +592,7 @@
                             {{if and .RequestID (derefBool .RequestFulfilled) (gt $releaseNzbID 0)}}
                                 <a href="/download/{{$releaseNzbID}}" class="btn btn-primary btn-sm w-100 fw-semibold">NZB</a>
                             {{else if .RequestID}}
-                                <a href="/community/request/{{deref64 .RequestID}}" class="btn btn-info btn-sm w-100 fw-semibold text-white">Queued</a>
+                                <a href="{{reqBase}}/request/{{deref64 .RequestID}}" class="btn btn-info btn-sm w-100 fw-semibold text-white">Queued</a>
                             {{else if .MatchedNzbID}}
                                 {{/* Catalog hash-match already on the site — show NZB
                                      so the grid is refresh-stable with the in-place
@@ -629,7 +629,7 @@
 
         {{if .RequeuedID}}
         <div class="alert alert-success alert-dismissible fade show" role="alert" style="margin-bottom:1rem;">
-            Back in the queue. <a href="/community/request/{{.RequeuedID}}" style="color:inherit;text-decoration:underline;">View it</a> — agents pick work off the open queue, so it may take a while.
+            Back in the queue. <a href="{{reqBase}}/request/{{.RequeuedID}}" style="color:inherit;text-decoration:underline;">View it</a> — agents pick work off the open queue, so it may take a while.
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
         {{else if eq .RequeueState "already"}}
@@ -697,7 +697,7 @@
                             {{end}}
                         </td>
                         <td>
-                            <a href="/community/request/{{.ID}}" style="font-size:0.88rem;color:var(--text-primary);text-decoration:none;">{{.Title}}</a>
+                            <a href="{{reqBase}}/request/{{.ID}}" style="font-size:0.88rem;color:var(--text-primary);text-decoration:none;">{{.Title}}</a>
                             {{if or .Resolution .Category .Season .Episodes}}
                             <div style="margin-top:2px;">
                                 {{if .Resolution}}<span class="badge bg-primary bg-opacity-25 text-primary" style="font-size:0.65rem;vertical-align:middle;">{{.Resolution}}</span>{{end}}
@@ -718,7 +718,7 @@
                                      a label the importer stamped and it has
                                      meant different things over the years. */}}
                                 {{if .Automated}} &middot; <span class="badge bg-secondary bg-opacity-25 text-secondary" style="font-size:0.65rem;" title="Filed automatically, not by somebody asking">{{if eq .Origin "feed"}}auto: feed{{else if eq .Origin "resurrector"}}auto: replacement{{else if eq .Origin "bulk"}}auto: bulk import{{else}}auto-filed{{end}}</span>{{end}}
-                                {{if .AnimeID}} &middot; <a href="/community/requests?anime_id={{deref .AnimeID}}" class="badge bg-warning bg-opacity-25 text-warning" style="font-size:0.65rem;text-decoration:none;">AniDB:{{deref .AnimeID}}</a>{{end}}
+                                {{if .AnimeID}} &middot; <a href="{{reqBase}}/requests?anime_id={{deref .AnimeID}}" class="badge bg-warning bg-opacity-25 text-warning" style="font-size:0.65rem;text-decoration:none;">AniDB:{{deref .AnimeID}}</a>{{end}}
                                 {{if .InfoHash}} &middot; <span class="badge bg-info bg-opacity-25 text-info" style="font-size:0.65rem;" title="{{.InfoHash}}">Torrent</span>{{end}}
                                 {{/* Asked back before and stalled again. Worth
                                      showing: it is the difference between "nobody
@@ -738,7 +738,7 @@
                                  reasons and the list — the button would just be
                                  a 302 to the login page with the click lost. */}}
                             {{if gt $.ViewerID 0}}
-                            <form method="POST" action="/community/requests/{{.ID}}/requeue" class="d-inline">
+                            <form method="POST" action="{{reqBase}}/requests/{{.ID}}/requeue" class="d-inline">
                                 <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
                                 <input type="hidden" name="page" value="{{$.Page}}">
                                 <button type="submit" class="btn btn-sm btn-outline-primary" title="Put this back in the open queue">Ask for it back</button>
@@ -821,7 +821,7 @@
                             {{end}}
                         </td>
                         <td>
-                            <a href="/community/request/{{.ID}}" style="font-size:0.88rem;color:var(--text-primary);text-decoration:none;">{{.Title}}</a>
+                            <a href="{{reqBase}}/request/{{.ID}}" style="font-size:0.88rem;color:var(--text-primary);text-decoration:none;">{{.Title}}</a>
                             {{/* Everything that makes it findable. A title
                                  alone is a search; a title with a season, an
                                  episode range and an AniDB id is an errand. */}}
@@ -852,7 +852,7 @@
                             since {{.CreatedAt.Format "Jan 02 2006"}}
                         </td>
                         <td class="text-end align-middle" style="white-space:nowrap;">
-                            <a href="/community/request/{{.ID}}" class="btn btn-sm btn-outline-primary" title="Open this request">Details</a>
+                            <a href="{{reqBase}}/request/{{.ID}}" class="btn btn-sm btn-outline-primary" title="Open this request">Details</a>
                         </td>
                     </tr>
                     {{else}}
@@ -919,7 +919,7 @@
                             {{end}}
                         </td>
                         <td>
-                            <a href="/community/request/{{.ID}}" style="font-size:0.88rem;color:var(--text-primary);text-decoration:none;">{{.Title}}</a>
+                            <a href="{{reqBase}}/request/{{.ID}}" style="font-size:0.88rem;color:var(--text-primary);text-decoration:none;">{{.Title}}</a>
                             {{/* Metadata badges — all use the same tinted-pill
                                  treatment (bg at 25%, text at full) so the row
                                  has one visual language. The "Release" CTA
@@ -945,7 +945,7 @@
                                      a label the importer stamped and it has
                                      meant different things over the years. */}}
                                 {{if .Automated}} &middot; <span class="badge bg-secondary bg-opacity-25 text-secondary" style="font-size:0.65rem;" title="Filed automatically, not by somebody asking">{{if eq .Origin "feed"}}auto: feed{{else if eq .Origin "resurrector"}}auto: replacement{{else if eq .Origin "bulk"}}auto: bulk import{{else}}auto-filed{{end}}</span>{{end}}
-                                {{if .AnimeID}} &middot; <a href="/community/requests?anime_id={{deref .AnimeID}}" class="badge bg-warning bg-opacity-25 text-warning" style="font-size:0.65rem;text-decoration:none;">AniDB:{{deref .AnimeID}}</a>{{end}}
+                                {{if .AnimeID}} &middot; <a href="{{reqBase}}/requests?anime_id={{deref .AnimeID}}" class="badge bg-warning bg-opacity-25 text-warning" style="font-size:0.65rem;text-decoration:none;">AniDB:{{deref .AnimeID}}</a>{{end}}
                                 {{if .InfoHash}} &middot; <span class="badge bg-info bg-opacity-25 text-info" style="font-size:0.65rem;" title="{{.InfoHash}}">Torrent</span>{{else}} &middot; <span class="badge bg-danger bg-opacity-25 text-danger" style="font-size:0.65rem;">No Torrent</span>{{end}}
                                 {{if .NyaaURL}} &middot; <a href="{{.NyaaURL}}" target="_blank" rel="noopener" class="badge bg-success bg-opacity-25 text-success" style="font-size:0.65rem;text-decoration:none;">{{if contains .NyaaURL "nekobt.to"}}nekoBT{{else}}Nyaa{{end}}{{if .SeedCount}} ({{.SeedCount}}S){{end}}</a>{{end}}
                                 {{if .NzbID}} &middot; <a href="/release/{{deref64 .NzbID}}" class="badge bg-success" style="font-size:0.65rem;text-decoration:none;" title="Released — view it">Release</a>{{end}}
@@ -963,13 +963,13 @@
                         <td class="text-end align-middle" style="white-space:nowrap;">
                             {{$canManage := or $.IsAdmin (and (gt $.ViewerID 0) (eq .UserID $.ViewerID))}}
                             {{if $canManage}}
-                            <form method="POST" action="/community/requests/{{.ID}}/fulfill" class="d-inline">
+                            <form method="POST" action="{{reqBase}}/requests/{{.ID}}/fulfill" class="d-inline">
                                 <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
                                 <button type="submit" class="btn btn-sm btn-outline-success" title="Mark as fulfilled">&#10003;</button>
                             </form>
                             {{end}}
                             {{if $canManage}}
-                            <form method="POST" action="/community/requests/{{.ID}}/delete" class="d-inline"
+                            <form method="POST" action="{{reqBase}}/requests/{{.ID}}/delete" class="d-inline"
                                   onsubmit="return confirm('Delete this request?')">
                                 <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger">&#10005;</button>
@@ -1001,7 +1001,7 @@
                 {{range .Requests}}
                 <div class="col">
                     <div class="card h-100 cover-card" style="background:var(--bg-elevated);border-color:var(--border);">
-                        <a href="/community/request/{{.ID}}">
+                        <a href="{{reqBase}}/request/{{.ID}}">
                             <div class="cover-wrap">
                                 {{if .AnimeID}}
                                 <img src="/static/covers/{{deref .AnimeID}}.jpg"
@@ -1019,7 +1019,7 @@
                             </div>
                         </a>
                         <div class="card-body p-2">
-                            <a href="/community/request/{{.ID}}" class="cover-title d-block text-decoration-none" style="color:var(--text-primary);">{{.Title}}</a>
+                            <a href="{{reqBase}}/request/{{.ID}}" class="cover-title d-block text-decoration-none" style="color:var(--text-primary);">{{.Title}}</a>
                             <div class="cover-meta">
                                 {{if .Season}}S{{.Season}}{{end}}{{if .Episodes}}{{if .Season}} {{end}}E{{.Episodes}}{{end}}
                                 {{if gt .VoteCount 0}}{{if or .Season .Episodes}} &middot; {{end}}&#9650;{{.VoteCount}}{{end}}
@@ -1122,7 +1122,12 @@
     document.addEventListener('DOMContentLoaded', function(){
         // Pre-fill from query params.
         var params = new URLSearchParams(window.location.search);
-        var title = params.get('title');
+        // An id arrival (nzb_id, or anime_id with open=1) carries no name:
+        // the server resolves it and renders it as the field's value.
+        // defaultValue is that rendered value, untouched by whatever the
+        // browser restores into the field on back-navigation.
+        var titleField = document.querySelector('input[name="title"]');
+        var title = params.get('title') || (titleField && titleField.defaultValue) || '';
         var animeId = params.get('anime_id');
         var mangaId = params.get('manga_id');
         var musicId = params.get('music_id');
@@ -1159,7 +1164,7 @@
             btn.addEventListener('click', function() {
                 var id = this.dataset.id;
                 var countEl = this.querySelector('.vote-count');
-                fetch('/community/requests/' + id + '/vote', {method:'POST'})
+                fetch('{{reqBase}}/requests/' + id + '/vote', {method:'POST'})
                     .then(function(r){ return r.json(); })
                     .then(function(d){
                         if (d.count !== undefined) countEl.textContent = d.count;
@@ -1178,7 +1183,7 @@
 
         function lookupAnime(type, id) {
             if (!id) return;
-            fetch('/community/requests/lookup?type=' + type + '&id=' + id)
+            fetch('{{reqBase}}/requests/lookup?type=' + type + '&id=' + id)
                 .then(function(r){ return r.json(); })
                 .then(function(d){
                     if (d.error) { preview.style.display='none'; return; }
@@ -1225,7 +1230,7 @@
             var resultEl = document.getElementById('scrape-result');
             resultEl.innerHTML = 'Scraping...';
             resultEl.style.display = 'block';
-            fetch('/community/requests/scrape?url=' + encodeURIComponent(url))
+            fetch('{{reqBase}}/requests/scrape?url=' + encodeURIComponent(url))
                 .then(function(r){ return r.json(); })
                 .then(function(d){
                     if (d.error) { resultEl.innerHTML = '<span class="text-danger">' + d.error + '</span>'; return; }
@@ -1240,7 +1245,7 @@
                             state = 'already in the catalog';
                         } else {
                             // Open request — let the user upvote/boost.
-                            href = '/community/request/' + dup.id;
+                            href = '{{reqBase}}/request/' + dup.id;
                             label = dup.title || ('Request #' + dup.id);
                             state = 'already in the queue';
                         }
@@ -1346,7 +1351,7 @@
                         var lookupID = ids.tvdb_id || ids.tmdb_id;
                         if (lookupType && lookupID) {
                             html += ' <span id="cross-lookup-status" style="color:var(--text-muted);">(looking up...)</span>';
-                            fetch('/community/requests/lookup?type=' + lookupType + '&id=' + lookupID)
+                            fetch('{{reqBase}}/requests/lookup?type=' + lookupType + '&id=' + lookupID)
                                 .then(function(r){ return r.ok ? r.json() : null; })
                                 .then(function(a){
                                     var statusEl = document.getElementById('cross-lookup-status');
@@ -1395,7 +1400,7 @@
             btn.disabled = true;
             btn.textContent = 'Searching...';
             resultsDiv.style.display = 'none';
-            fetch('/community/requests/search?q=' + encodeURIComponent(q))
+            fetch('{{reqBase}}/requests/search?q=' + encodeURIComponent(q))
                 .then(function(r){ return r.json(); })
                 .then(function(d){
                     btn.disabled = false;
@@ -1464,7 +1469,9 @@
         // link already said. Only on prefilled arrivals; a plain visit to
         // the board keeps its empty box.
         var arrive = new URLSearchParams(window.location.search);
-        var arriveTitle = (arrive.get('title') || '').trim();
+        // As above: an id arrival's title is the server-rendered field value.
+        var arriveField = document.querySelector('input[name="title"]');
+        var arriveTitle = (arrive.get('title') || (arriveField && arriveField.defaultValue) || '').trim();
         // An arrival can also carry the torrent ITSELF (the anime page's
         // Torrents tab picked one): fill the link and hash fields the way
         // selecting a search result would, and skip the auto-search — the
@@ -1608,7 +1615,7 @@
             if (inflight) inflight.abort();
             var ctrl = new AbortController();
             inflight = ctrl;
-            fetch('/community/requests/existing?' + params.toString(), {signal: ctrl.signal})
+            fetch('{{reqBase}}/requests/existing?' + params.toString(), {signal: ctrl.signal})
                 .then(function(r){ return r.json(); })
                 .then(function(d){ if (inflight === ctrl) render(d); })
                 .catch(function(){ /* aborted or failed — leave the card as it is */ });
@@ -1779,7 +1786,7 @@
                 if (btn.dataset.category) fd.append('category', btn.dataset.category);
                 if (btn.dataset.seedCount) fd.append('seed_count', btn.dataset.seedCount);
                 if (btn.dataset.animeId) fd.append('anime_id', btn.dataset.animeId);
-                fetch('/community/requests', {
+                fetch('{{reqBase}}/requests', {
                     method: 'POST',
                     headers: {'Accept': 'application/json'},
                     body: fd
@@ -1816,7 +1823,7 @@
                         return;
                     }
                     if (b.request_id) {
-                        var queuedHref = '/community/request/' + b.request_id;
+                        var queuedHref = '{{reqBase}}/request/' + b.request_id;
                         var newEl = document.createElement('a');
                         newEl.href = queuedHref;
                         newEl.textContent = 'Queued';
@@ -1862,7 +1869,7 @@
                 btn.textContent = 'Deleting...';
                 var fd = new FormData();
                 fd.append('ids', ids.join(','));
-                fetch('/community/requests/bulk-delete', {method:'POST', body:fd})
+                fetch('{{reqBase}}/requests/bulk-delete', {method:'POST', body:fd})
                     .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, body:j}; }); })
                     .then(function(resp){
                         if (!resp.ok) {

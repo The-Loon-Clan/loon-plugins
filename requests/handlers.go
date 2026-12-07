@@ -252,6 +252,43 @@ func (h *Handlers) listPageChrome(ctx context.Context, c *gin.Context, tab strin
 	}
 }
 
+// prefillTitle is the title the create form arrives with.
+//
+// An explicit ?title= wins: that is the free-text arrival, a torrent search
+// result the catalog has no id for. Otherwise the host's links carry ids and
+// the name is resolved here, server-side, so it never has to sit in a URL
+// (see Base for why that matters):
+//
+//   - nzb_id → that release's title. The release page's request links and
+//     the broken-release alternatives panel. The lookup is the one the
+//     duplicate check already makes, and answers nothing a member could not
+//     read on the release page itself.
+//   - anime_id with open=1 → the anime's title. The anime page's request
+//     buttons. open=1 is the marker because a bare anime_id is also the
+//     "every request for this anime" filter, which has never prefilled the
+//     form and must not start to.
+//
+// The form's script reads the rendered value rather than the query string,
+// so an id arrival opens the form and runs the search exactly as a ?title=
+// arrival does.
+func (h *Handlers) prefillTitle(c *gin.Context, anime *Anime) string {
+	if t := strings.TrimSpace(c.Query("title")); t != "" {
+		return t
+	}
+	if id, err := strconv.ParseInt(c.Query("nzb_id"), 10, 64); err == nil && id > 0 {
+		if nzb, err := h.deps.Nzbs.GetNzbByID(c.Request.Context(), id); err == nil && nzb != nil {
+			if nzb.Title != "" {
+				return nzb.Title
+			}
+			return nzb.Filename
+		}
+	}
+	if anime != nil && c.Query("open") == "1" {
+		return anime.Title
+	}
+	return ""
+}
+
 func (h *Handlers) RequestsPage(c *gin.Context) {
 	ctx := c.Request.Context()
 
@@ -273,9 +310,9 @@ func (h *Handlers) RequestsPage(c *gin.Context) {
 			requests, _ := h.deps.Requests.GetRequestsForAnime(ctx, aid)
 			anime, _ := h.deps.Anime.GetAnimeMetadata(ctx, aid)
 			h.attachRequestPriorities(ctx, requests)
-			pg := h.deps.RenderPagination(1, 1, fmt.Sprintf("/community/requests?anime_id=%d&", aid))
+			pg := h.deps.RenderPagination(1, 1, fmt.Sprintf(listURL+"?anime_id=%d&", aid))
 			prefill := map[string]string{
-				"title":      c.Query("title"),
+				"title":      h.prefillTitle(c, anime),
 				"anime_id":   aidStr,
 				"season":     c.Query("season"),
 				"episodes":   c.Query("episodes"),
@@ -335,7 +372,7 @@ func (h *Handlers) RequestsPage(c *gin.Context) {
 		}
 		// Carry filters through pagination links so page 2 keeps the
 		// active source/status/q filters.
-		baseURL := "/community/requests?tab=feed"
+		baseURL := listURL + "?tab=feed"
 		if source != "" {
 			baseURL += "&source=" + url.QueryEscape(source)
 		}
@@ -410,7 +447,7 @@ func (h *Handlers) RequestsPage(c *gin.Context) {
 		data["Total"] = total
 		data["Page"] = page
 		data["TotalPages"] = totalPages
-		data["Pagination"] = h.deps.RenderPagination(page, totalPages, "/community/requests?tab=backlog&")
+		data["Pagination"] = h.deps.RenderPagination(page, totalPages, listURL+"?tab=backlog&")
 		// The badge on this tab counts what this tab LISTS — every origin,
 		// because the backlog holds every origin. It is not scoped to
 		// members the way the queue tabs are: a badge that disagreed with
@@ -452,7 +489,7 @@ func (h *Handlers) RequestsPage(c *gin.Context) {
 		data["Total"] = total
 		data["Page"] = page
 		data["TotalPages"] = totalPages
-		data["Pagination"] = h.deps.RenderPagination(page, totalPages, "/community/requests?tab=sourcing&")
+		data["Pagination"] = h.deps.RenderPagination(page, totalPages, listURL+"?tab=sourcing&")
 		h.render(c, http.StatusOK, "Community Requests", "community_requests.html", data)
 		return
 	}
@@ -485,9 +522,9 @@ func (h *Handlers) RequestsPage(c *gin.Context) {
 	h.attachRequestPriorities(ctx, requests)
 	// Pagination has to stay on the tab it started on, or page 2 of the
 	// automated list silently becomes page 2 of the members' list.
-	pagerBase := "/community/requests?"
+	pagerBase := listURL + "?"
 	if tab != "open" {
-		pagerBase = "/community/requests?tab=" + url.QueryEscape(tab) + "&"
+		pagerBase = listURL + "?tab=" + url.QueryEscape(tab) + "&"
 	}
 	pg := h.deps.RenderPagination(page, totalPages, pagerBase)
 	// ?created=<id> drives the post-submit success banner. Parse here (int
@@ -499,7 +536,7 @@ func (h *Handlers) RequestsPage(c *gin.Context) {
 	// /community/broken's alternatives panel. open=1 also flips the
 	// New Request collapsible to expanded so the user lands on the form.
 	prefill := map[string]string{
-		"title":      c.Query("title"),
+		"title":      h.prefillTitle(c, nil),
 		"anime_id":   c.Query("anime_id"),
 		"season":     c.Query("season"),
 		"episodes":   c.Query("episodes"),
@@ -557,7 +594,7 @@ type backlogSummaryRow struct {
 // in; requeued_by_id and requeue_count record who and how often.
 func (h *Handlers) RequeueRequest(c *gin.Context) {
 	ctx := c.Request.Context()
-	back := "/community/requests?tab=backlog"
+	back := listURL + "?tab=backlog"
 	// Keep the reader where they were. Re-parsed rather than echoed: this
 	// value ends up in a Location header.
 	if n, err := strconv.Atoi(c.PostForm("page")); err == nil && n > 1 {
@@ -763,13 +800,13 @@ func (h *Handlers) CreateRequest(c *gin.Context) {
 	}
 	user := h.deps.Viewer(c)
 	if user == nil {
-		respond(http.StatusUnauthorized, "/community/requests",
+		respond(http.StatusUnauthorized, listURL,
 			gin.H{"ok": false, "error": "not signed in"})
 		return
 	}
 	title := strings.TrimSpace(c.PostForm("title"))
 	if title == "" {
-		respond(http.StatusBadRequest, "/community/requests?err=missing_title",
+		respond(http.StatusBadRequest, listURL+"?err=missing_title",
 			gin.H{"ok": false, "error": "missing title"})
 		return
 	}
@@ -779,7 +816,7 @@ func (h *Handlers) CreateRequest(c *gin.Context) {
 	// else (random forums, raw filenames, "please upload X" prose) is
 	// the noise we're trying to stop here.
 	if errCode := validateRequestURL(nyaaURL); errCode != "" {
-		respond(http.StatusBadRequest, "/community/requests?err="+errCode,
+		respond(http.StatusBadRequest, listURL+"?err="+errCode,
 			gin.H{"ok": false, "error": errCode})
 		return
 	}
@@ -839,7 +876,7 @@ func (h *Handlers) CreateRequest(c *gin.Context) {
 			// request_id, so the listing keeps rendering "Request"
 			// after refresh.
 			_ = h.deps.FeedItems.LinkFeedItemRequestByInfoHash(ctx, infoHash, existing.ID)
-			respond(http.StatusOK, fmt.Sprintf("/community/request/%d?dup=1", existing.ID),
+			respond(http.StatusOK, detailURL(existing.ID)+"?dup=1",
 				gin.H{"ok": true, "status": "existing", "request_id": existing.ID, "fulfilled": existing.Fulfilled})
 			return
 		}
@@ -862,7 +899,7 @@ func (h *Handlers) CreateRequest(c *gin.Context) {
 			// requester votes for their own request" UX).
 			_, _, _ = h.deps.Requests.VoteForRequest(ctx, revived.ID, user.ID)
 			_ = h.deps.FeedItems.LinkFeedItemRequestByInfoHash(ctx, infoHash, revived.ID)
-			respond(http.StatusOK, fmt.Sprintf("/community/request/%d?revived=1", revived.ID),
+			respond(http.StatusOK, detailURL(revived.ID)+"?revived=1",
 				gin.H{"ok": true, "status": "revived", "request_id": revived.ID})
 			return
 		}
@@ -981,7 +1018,7 @@ func (h *Handlers) CreateRequest(c *gin.Context) {
 
 	// ?created=<id> drives the post-submit success banner in the template
 	// so the user gets a visible "it worked" signal on the page they land on.
-	respond(http.StatusOK, fmt.Sprintf("/community/requests?created=%d", created.ID),
+	respond(http.StatusOK, fmt.Sprintf(listURL+"?created=%d", created.ID),
 		gin.H{"ok": true, "status": "queued", "request_id": created.ID})
 }
 
@@ -995,17 +1032,17 @@ func (h *Handlers) EditRequest(c *gin.Context) {
 	ctx := c.Request.Context()
 	user := h.deps.Viewer(c)
 	if user == nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	req, err := h.deps.Requests.GetNzbRequestByID(ctx, id)
 	if err != nil || req == nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	// Owner or contributor+. Contributors are trusted with direct
@@ -1013,14 +1050,14 @@ func (h *Handlers) EditRequest(c *gin.Context) {
 	// auto-resolve path on /community/request/:id/actions). The owner
 	// branch covers plain users fixing their own typos.
 	if user.ID != req.UserID && !user.Contributor {
-		c.Redirect(http.StatusFound, "/community/request/"+strconv.FormatInt(id, 10))
+		c.Redirect(http.StatusFound, detailURL(id))
 		return
 	}
 
 	title := strings.TrimSpace(c.PostForm("title"))
 	if title == "" {
 		// Empty title would orphan the row from the list view; reject.
-		c.Redirect(http.StatusFound, "/community/request/"+strconv.FormatInt(id, 10))
+		c.Redirect(http.StatusFound, detailURL(id))
 		return
 	}
 	req.Title = title
@@ -1077,7 +1114,7 @@ func (h *Handlers) EditRequest(c *gin.Context) {
 		})
 	}
 
-	c.Redirect(http.StatusFound, "/community/request/"+strconv.FormatInt(id, 10))
+	c.Redirect(http.StatusFound, detailURL(id))
 }
 
 // parseOptionalInt is the lenient form-int parser used by both
@@ -1099,12 +1136,12 @@ func (h *Handlers) DeleteRequest(c *gin.Context) {
 	ctx := c.Request.Context()
 	user := h.deps.Viewer(c)
 	if user == nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	// Contributors+ may delete any request (the deleteAny flag just
@@ -1116,7 +1153,7 @@ func (h *Handlers) DeleteRequest(c *gin.Context) {
 	if err := h.deps.Requests.DeleteNzbRequest(ctx, id, user.ID, canDeleteAny); err != nil {
 		h.errs.Report(ctx, "requests/delete", err)
 	}
-	c.Redirect(http.StatusFound, "/community/requests")
+	c.Redirect(http.StatusFound, listURL)
 }
 
 // BulkDeleteRequests is the mod-only multi-select counterpart to
@@ -1242,12 +1279,12 @@ func (h *Handlers) RetryRequest(c *gin.Context) {
 	ctx := c.Request.Context()
 	user := h.deps.Viewer(c)
 	if user == nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	// Dispatch state: a silent failure here looks exactly like the retry
@@ -1256,7 +1293,7 @@ func (h *Handlers) RetryRequest(c *gin.Context) {
 	if err := h.deps.AgentLocks.ClearFailedLocks(ctx, id); err != nil {
 		h.errs.Report(ctx, "requests/retry-clear-locks", err)
 	}
-	c.Redirect(http.StatusFound, fmt.Sprintf("/community/request/%d", id))
+	c.Redirect(http.StatusFound, detailURL(id))
 }
 
 // UnparkRequest clears the parked_until/parked_reason on a request so the
@@ -1269,12 +1306,12 @@ func (h *Handlers) UnparkRequest(c *gin.Context) {
 	ctx := c.Request.Context()
 	user := h.deps.Viewer(c)
 	if user == nil || !user.Contributor {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	// Unparking is the un-flip of the dispatch kill switch — a silent
@@ -1282,19 +1319,19 @@ func (h *Handlers) UnparkRequest(c *gin.Context) {
 	if err := h.deps.Requests.UnparkRequest(ctx, id); err != nil {
 		h.errs.Report(ctx, "requests/unpark", err)
 	}
-	c.Redirect(http.StatusFound, fmt.Sprintf("/community/request/%d", id))
+	c.Redirect(http.StatusFound, detailURL(id))
 }
 
 func (h *Handlers) FulfillRequest(c *gin.Context) {
 	ctx := c.Request.Context()
 	user := h.deps.Viewer(c)
 	if user == nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	// Mark-fulfilled is a closing action: only the requester or a mod
@@ -1303,11 +1340,11 @@ func (h *Handlers) FulfillRequest(c *gin.Context) {
 	// from under them.
 	req, err := h.deps.Requests.GetNzbRequestByID(ctx, id)
 	if err != nil || req == nil {
-		c.Redirect(http.StatusFound, "/community/requests")
+		c.Redirect(http.StatusFound, listURL)
 		return
 	}
 	if req.UserID != user.ID && !user.Mod {
-		c.Redirect(http.StatusFound, fmt.Sprintf("/community/request/%d", id))
+		c.Redirect(http.StatusFound, detailURL(id))
 		return
 	}
 	var nzbID *int64
@@ -1321,10 +1358,10 @@ func (h *Handlers) FulfillRequest(c *gin.Context) {
 	// request they tried to close, with the failure in the error log.
 	if err := h.deps.Requests.FulfillNzbRequest(ctx, id, user.ID, nzbID); err != nil {
 		h.errs.Report(ctx, "requests/fulfill", err)
-		c.Redirect(http.StatusFound, fmt.Sprintf("/community/request/%d", id))
+		c.Redirect(http.StatusFound, detailURL(id))
 		return
 	}
-	c.Redirect(http.StatusFound, "/community/requests")
+	c.Redirect(http.StatusFound, listURL)
 }
 
 // VoteRequest toggles a vote on a request (AJAX).

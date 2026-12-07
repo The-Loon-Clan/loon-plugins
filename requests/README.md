@@ -4,26 +4,35 @@ The community request board: filing requests for releases (with a mandatory
 torrent link from an allowlisted source), voting, points-funded boosts,
 scrape-assisted form prefill (nyaa / nekoBT / Tokyo Toshokan pages), torrent
 search (nekoBT Torznab with Prowlarr fallback), and the fulfil / retry /
-unpark lifecycle. Members see it at `/community/requests` and
-`/community/request/<id>`; the calendar page's episode search rides the same
-backends.
+unpark lifecycle. Members see it at `/community/v2/requests` and
+`/community/v2/request/<id>` (`Base`, paths.go); the calendar page's episode
+search rides the same backends.
 
 Lifted from the ameNZB host's in-repo plugin, markup included — both pages
 are embedded fragments rendered through the host's `RenderPage` seam.
 
 ## Surface
 
-- Authed (one `Authenticate` group over `/community`):
-  - `GET /community/requests` — the board. Five tabs on one path via `?tab=`:
+- Authed (one `Authenticate` group over `Base` = `/community/v2`):
+  - `GET /community/v2/requests` — the board. Five tabs on one path via `?tab=`:
     member-filed (the default, `tab=open`), `tab=sourcing`, `tab=automated`,
     `tab=backlog`, `tab=feed`; plus the `?anime_id=` filter view, which is
     deliberately NOT origin-split ("who else wants this" wants every row).
-  - `GET /community/request/:id` — detail
-  - `POST /community/requests` — create (JSON or redirect, by Accept header)
-  - `POST /community/requests/:id/{edit,delete,fulfill,retry,unpark,vote,boost}`
-  - `POST /community/requests/bulk-delete` — mod-gated in-handler
-  - `GET /community/requests/{scrape,search,lookup}` — form helpers (JSON)
-  - `GET /community/calendar/search` — historical path; Torznab/Prowlarr search
+  - `GET /community/v2/request/:id` — detail
+  - `POST /community/v2/requests` — create (JSON or redirect, by Accept header)
+  - `POST /community/v2/requests/:id/{edit,delete,fulfill,retry,unpark,vote,boost}`
+  - `POST /community/v2/requests/bulk-delete` — mod-gated in-handler
+  - `GET /community/v2/requests/{scrape,search,lookup,existing}` — form helpers (JSON)
+- Pre-v2 paths (`LegacyBase` = `/community`): every route above is still
+  registered there, and only redirects — `302` for the two pages, dropping
+  `?title=`; `307` for actions and helpers, so the method and body survive.
+  Nothing is ever served at a legacy URL. The move happened so that a URL in
+  a DMCA notice dates itself; see the `Base` doc comment.
+  - `GET /community/calendar/search` — the one route that did not move: it was
+    never a request page. Torznab/Prowlarr search for the calendar.
+- Form prefill by id: `?nzb_id=` fills the title from that release, and
+  `?anime_id=&open=1` from the anime, server-side, so a host's links need not
+  carry a release name in the URL. An explicit `?title=` still wins.
 - Role gates are in-handler via `Viewer.Contributor` / `Viewer.Mod` — what
   maps to those is the host's decision.
 - `Metadata.Processes`: empty → web-only.

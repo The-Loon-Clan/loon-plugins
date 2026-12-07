@@ -200,9 +200,9 @@ func TestFeedAndBacklogDoNotReadTheOpenQueue(t *testing.T) {
 // ?tab= in the pager quietly teleports the reader to a different queue.
 func TestPaginationStaysOnTheTab(t *testing.T) {
 	for _, tc := range []struct{ query, wantBase string }{
-		{"", "/community/requests?"},
-		{"?tab=automated", "/community/requests?tab=automated&amp;"},
-		{"?tab=sourcing", "/community/requests?tab=sourcing&amp;"},
+		{"", listURL + "?"},
+		{"?tab=automated", listURL + "?tab=automated&amp;"},
+		{"?tab=sourcing", listURL + "?tab=sourcing&amp;"},
 	} {
 		store := scopedStore()
 		h, _, body := originHandler(t, store)

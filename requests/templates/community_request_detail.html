@@ -15,9 +15,9 @@
 
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb" style="font-size:0.85rem;">
-                <li class="breadcrumb-item"><a href="/community/requests" style="color:var(--text-muted);">Requests</a></li>
+                <li class="breadcrumb-item"><a href="{{reqBase}}/requests" style="color:var(--text-muted);">Requests</a></li>
                 {{if .Anime}}
-                <li class="breadcrumb-item"><a href="/community/requests?anime_id={{.Anime.AID}}" style="color:var(--text-muted);">{{.Anime.Title}}</a></li>
+                <li class="breadcrumb-item"><a href="{{reqBase}}/requests?anime_id={{.Anime.AID}}" style="color:var(--text-muted);">{{.Anime.Title}}</a></li>
                 {{end}}
                 <li class="breadcrumb-item active" style="color:var(--text-primary);">#{{.Request.ID}}</li>
             </ol>
@@ -53,7 +53,7 @@
                 </button>
                 {{end}}
                 {{if .CanDelete}}
-                <form method="POST" action="/community/requests/{{.Request.ID}}/delete" class="d-inline"
+                <form method="POST" action="{{reqBase}}/requests/{{.Request.ID}}/delete" class="d-inline"
                       onsubmit="return confirm('Delete this request?')">
                     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete request">&#10005;</button>
@@ -72,7 +72,7 @@
         <div class="card mb-3" id="edit-form" style="display:none;">
             <div class="card-header" style="font-size:0.85rem;color:var(--text-muted);">Edit Request</div>
             <div class="card-body">
-                <form method="POST" action="/community/requests/{{.Request.ID}}/edit">
+                <form method="POST" action="{{reqBase}}/requests/{{.Request.ID}}/edit">
                     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
                     <div class="row g-2">
                         <div class="col-12">
@@ -278,7 +278,7 @@
                             {{if .Anime.Episodes}}<span class="badge bg-secondary">{{.Anime.Episodes}} eps</span>{{end}}
                         </div>
                         <div class="mt-1">
-                            <a href="/community/requests?anime_id={{.Anime.AID}}" style="font-size:0.78rem;color:var(--blue);">View all requests for this anime &#8594;</a>
+                            <a href="{{reqBase}}/requests?anime_id={{.Anime.AID}}" style="font-size:0.78rem;color:var(--blue);">View all requests for this anime &#8594;</a>
                         </div>
                     </div>
                 </div>
@@ -379,7 +379,7 @@
         <div class="card mb-3 {{if eq .FailedLock.Status "aborted"}}border-warning{{else}}border-danger{{end}}">
             <div class="card-header d-flex justify-content-between align-items-center" style="font-size:0.85rem;background:rgba(var(--bs-{{if eq .FailedLock.Status "aborted"}}warning{{else}}danger{{end}}-rgb),0.08);">
                 <span>Last attempt {{.FailedLock.Status}}</span>
-                <form method="POST" action="/community/requests/{{.Request.ID}}/retry" class="d-inline">
+                <form method="POST" action="{{reqBase}}/requests/{{.Request.ID}}/retry" class="d-inline">
                     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
                     <button type="submit" class="btn btn-outline-warning btn-sm py-0 px-2" style="font-size:0.75rem;">Retry</button>
                 </form>
@@ -401,7 +401,7 @@
             <div class="card-header d-flex justify-content-between align-items-center" style="font-size:0.85rem;background:rgba(var(--bs-warning-rgb),0.12);">
                 <span>Parked — needs review</span>
                 {{if .CanUnpark}}
-                <form method="POST" action="/community/requests/{{.Request.ID}}/unpark" class="d-inline"
+                <form method="POST" action="{{reqBase}}/requests/{{.Request.ID}}/unpark" class="d-inline"
                       onsubmit="return confirm('Unpark this request? Agents will start picking it up again.')">
                     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
                     <button type="submit" class="btn btn-outline-warning btn-sm py-0 px-2" style="font-size:0.75rem;">Unpark</button>
@@ -477,7 +477,7 @@
                 </ul>
                 {{end}}
 
-                <form id="propose-action" method="POST" action="/community/request/{{.Request.ID}}/actions">
+                <form id="propose-action" method="POST" action="{{reqBase}}/request/{{.Request.ID}}/actions">
                     <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
                     <div class="row g-2">
                         <div class="col-md-3">
@@ -557,9 +557,9 @@
         {{end}}
 
         <div class="d-flex gap-2 mt-3 mb-4">
-            <a href="/community/requests" class="btn btn-outline-secondary btn-sm">&#8592; All Requests</a>
+            <a href="{{reqBase}}/requests" class="btn btn-outline-secondary btn-sm">&#8592; All Requests</a>
             {{if .Anime}}
-            <a href="/community/requests?anime_id={{.Anime.AID}}" class="btn btn-outline-secondary btn-sm">Requests for {{.Anime.Title}}</a>
+            <a href="{{reqBase}}/requests?anime_id={{.Anime.AID}}" class="btn btn-outline-secondary btn-sm">Requests for {{.Anime.Title}}</a>
             {{end}}
         </div>
 
@@ -571,7 +571,7 @@
     var voteBtn = document.getElementById('vote-btn');
     if (voteBtn) voteBtn.addEventListener('click', function() {
         var btn = this;
-        fetch('/community/requests/' + btn.dataset.id + '/vote', {method:'POST', headers:{'X-CSRF-Token':'{{.CSRFToken}}'}})
+        fetch('{{reqBase}}/requests/' + btn.dataset.id + '/vote', {method:'POST', headers:{'X-CSRF-Token':'{{.CSRFToken}}'}})
             .then(function(r){ return r.json(); })
             .then(function(d){
                 if (d.count !== undefined) document.getElementById('vote-count').textContent = d.count;
@@ -643,7 +643,7 @@
             // Send N sequential boost requests.
             var sent = 0;
             function doBoost() {
-                fetch('/community/requests/' + boostBtn.dataset.id + '/boost', {method:'POST', headers:{'X-CSRF-Token':'{{.CSRFToken}}'}})
+                fetch('{{reqBase}}/requests/' + boostBtn.dataset.id + '/boost', {method:'POST', headers:{'X-CSRF-Token':'{{.CSRFToken}}'}})
                     .then(function(r){ return r.json(); })
                     .then(function(d){
                         if (d.error) { alert(d.error); finish(d); return; }
