@@ -145,6 +145,13 @@ func (h *Handlers) ReleaseGroupDetail(c *gin.Context) {
 	// nzbs every page load — that count was the dominant cost on this
 	// page for popular groups with thousands of rows.
 	total := group.NzbCountCached
+	// The adult filter is applied in SQL, but the cached count above covers
+	// every category. So for a viewer who hides adult content, an EMPTY first
+	// page of a group that has releases can only mean every one of them was
+	// filtered — GUSH on 2026-12-08 was 18,133 Porn + 20 Hentai and nothing
+	// else, and its page said "18152" over "No releases linked to this group
+	// yet". Say what actually happened instead.
+	adultHidden := !showNSFW && page == 1 && len(nzbs) == 0 && total > 0
 	totalPages := (total + pageSize - 1) / pageSize
 	if totalPages < 1 {
 		totalPages = 1
@@ -195,6 +202,7 @@ func (h *Handlers) ReleaseGroupDetail(c *gin.Context) {
 	h.render(c, http.StatusOK, group.Name, "release_group_detail.html", gin.H{
 		"Group":             group,
 		"Nzbs":              nzbs,
+		"AdultHidden":       adultHidden,
 		"Total":             total,
 		"Page":              page,
 		"TotalPages":        totalPages,

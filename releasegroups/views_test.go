@@ -202,3 +202,32 @@ func TestStripHTMLTags(t *testing.T) {
 		t.Errorf("plain text mangled: %q", got)
 	}
 }
+
+// A group whose every release is adult content, viewed by someone who hides
+// it, must say so — not claim the group has no releases under a header
+// counting thousands (GUSH, 2026-12-08: 18,153 releases, all Porn/Hentai).
+func TestDetailExplainsAnAdultOnlyGroup(t *testing.T) {
+	d := detailData()
+	d["Nzbs"] = []NzbCard{}
+	d["AdultHidden"] = true
+	out := testRender(t, "release_group_detail.html", d)
+	if !strings.Contains(out, "every release from this group is adult content") ||
+		!strings.Contains(out, `href="/account-settings"`) {
+		t.Error("an adult-only group hidden by the viewer's settings does not say why it is empty")
+	}
+	if !strings.Contains(out, "(hidden 18+)") {
+		t.Error("the NZBs tab count does not say its releases are hidden 18+")
+	}
+	if strings.Contains(out, "No releases linked to this group yet") {
+		t.Error("an adult-only group still claims it has no releases")
+	}
+
+	d["AdultHidden"] = false
+	out = testRender(t, "release_group_detail.html", d)
+	if !strings.Contains(out, "No releases linked to this group yet") {
+		t.Error("a genuinely empty group lost its empty state")
+	}
+	if strings.Contains(out, "(hidden 18+)") {
+		t.Error("a group with nothing hidden is labelled hidden 18+")
+	}
+}

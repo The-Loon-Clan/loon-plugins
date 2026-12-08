@@ -363,7 +363,7 @@
         <ul class="nav tabs mb-3" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#rgNzbsPane" type="button" role="tab">
-                    NZBs <span class="tab-count">{{.Total}}</span>
+                    NZBs <span class="tab-count">{{.Total}}</span>{{if .AdultHidden}} <span class="text-muted fs-xs">(hidden 18+)</span>{{end}}
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -387,6 +387,11 @@
                     {{range .Nzbs}}
                     <div class="col">{{.Card}}</div>
                     {{end}}
+                </div>
+                {{else if .AdultHidden}}
+                <div class="text-center py-5 text-muted">
+                    Hidden 18+: every release from this group is adult content, which your settings hide.
+                    Turn on <a href="/account-settings">Show adult content</a> to see them.
                 </div>
                 {{else}}
                 <div class="text-center py-5 text-muted">
