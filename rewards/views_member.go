@@ -45,9 +45,13 @@ type claimRow struct {
 
 func (p *Plugin) registerMemberViews(c *core.Core) error {
 	// A plugin route rather than a View Action: SlotSiteWidget ignores
-	// Actions, and this POST needs the host middleware stack (auth, CSRF)
-	// that Router.Mount gives it.
-	c.Router.Mount("rewards").POST("/claim", p.memberClaim)
+	// Actions. Router.Mount gives it the host's engine-wide middleware
+	// (session, CSRF) but NOT the auth that attaches the signed-in member, so
+	// the route asks for Authenticate itself — without it, a host whose
+	// CurrentUser reads what Authenticate attached (ameNZB) sees every member
+	// as anonymous. dailyreward's claim shipped the same way and never once
+	// succeeded in production (2026-12-08). See mountMemberClaim.
+	mountMemberClaim(c, p.memberClaim)
 
 	return c.RegisterView(core.View{
 		Slug: "rewards-claim", Title: "Rewards to claim", Slot: core.SlotSiteWidget,
@@ -179,4 +183,13 @@ func (p *Plugin) csrfToken(gc *gin.Context) string {
 		}
 	}
 	return ""
+}
+
+// mountMemberClaim registers the member claim POST behind the host's
+// Authenticate chain. Its own function so a test can mount it on a host
+// shaped like ameNZB's and check the handler sees the member.
+func mountMemberClaim(c *core.Core, claim gin.HandlerFunc) {
+	g := c.Router.Mount("rewards")
+	g.Use(c.Auth.Authenticate()...)
+	g.POST("/claim", claim)
 }

@@ -24,6 +24,7 @@ import (
 	"html/template"
 	"log"
 
+	"github.com/gin-gonic/gin"
 	"github.com/the-loon-clan/loon/core"
 )
 
@@ -102,8 +103,9 @@ func (p *Plugin) Provision(c *core.Core) error {
 	p.tmpl = t
 
 	// SlotSiteWidget ignores Actions, so the claim POST is a plugin route
-	// (/plugin/dailyreward/claim) that inherits the host middleware stack.
-	c.Router.Mount("dailyreward").POST("/claim", p.claim)
+	// (/plugin/dailyreward/claim). See mountClaim for why it carries its own
+	// auth chain.
+	mountClaim(c, p.claim)
 
 	// Per-user claim state, for hosts that want a compact control of their own
 	// rather than (or as well as) the card below. Registered before the views
@@ -142,6 +144,22 @@ func formatCaptchaMismatch(key string, v any) string {
 	return fmt.Sprintf("dailyreward: extension %q is %T, which does not implement the captcha capability "+
 		"(Verify(ctx, token, ip) error + WidgetHTML() template.HTML) — refusing to boot rather than serve "+
 		"an ungated points endpoint", key, v)
+}
+
+// mountClaim registers the claim POST behind the host's Authenticate chain.
+//
+// Router.Mount is a bare group: it inherits the host's ENGINE-wide middleware
+// (session, CSRF) and nothing else, and on a host whose CurrentUser reports
+// only the member that Authenticate attached, no auth means no member. That
+// is ameNZB's shape. The route was mounted without the chain, so every claim
+// there was answered "sign in to claim", and in production not one claim ever
+// succeeded (dailyreward.daily_rewards was empty on 2026-12-08). The plugin
+// assumed the mount came with auth; it has to ask for it, as every other
+// member-only plugin route does.
+func mountClaim(c *core.Core, claim gin.HandlerFunc) {
+	g := c.Router.Mount("dailyreward")
+	g.Use(c.Auth.Authenticate()...)
+	g.POST("/claim", claim)
 }
 
 func (p *Plugin) Start(ctx context.Context) error { return nil }
