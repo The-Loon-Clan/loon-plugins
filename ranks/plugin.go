@@ -146,6 +146,9 @@ func (p *Plugin) Provision(c *core.Core) error {
 			"create": p.actionCreate,
 			"update": p.actionUpdate,
 			"delete": p.actionDelete,
+			// Assigned groups only, admin only — see members.go.
+			"add-member":    p.actionAddMember,
+			"remove-member": p.actionRemoveMember,
 		},
 	}); err != nil {
 		return fmt.Errorf("ranks: register view: %w", err)

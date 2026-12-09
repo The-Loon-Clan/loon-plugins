@@ -5,6 +5,7 @@ import (
 	"embed"
 	"html/template"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -39,6 +40,13 @@ type groupRowVM struct {
 	DownloadDaily int64
 	APIDaily      int64
 	Members       int
+	// Assigned groups list their members, with admin add/remove (members.go).
+	Assigned bool
+	Roster   []RosterMember
+	// OtherGrants are keys the group confers beyond the form's own fields
+	// (download/api limits, paid DM) — e.g. tracker.access — shown so an admin
+	// can see what joining the group actually hands out.
+	OtherGrants []string
 	// ParentIDValue is 0 for "no parent", so the template can compare without
 	// dereferencing a pointer.
 	ParentIDValue int
@@ -48,8 +56,10 @@ type groupsPageVM struct {
 	Groups  []groupRowVM
 	Kinds   []string
 	CanHide bool
-	Error   string
-	Ok      bool
+	// CanAssign gates the member add/remove controls (admin only).
+	CanAssign bool
+	Error     string
+	Ok        bool
 	// CSRFToken for the three POST forms on this page. They shipped with no
 	// token, against a host that gates every POST — so creating, updating and
 	// deleting a group each answered 403 for every operator who tried.
@@ -73,8 +83,24 @@ func (p *Plugin) renderGroups(c *gin.Context) (template.HTML, error) {
 		CSRFToken: pluginapi.CSRFToken(p.core, c),
 		Kinds:     []string{"paid", "earned", "assigned"},
 		CanHide:   p.viewerIsAdmin(c),
+		CanAssign: p.viewerIsAdmin(c),
 		Error:     c.Query("error"),
 		Ok:        c.Query("ok") == "1",
+	}
+	var assignedIDs []int
+	for _, g := range groups {
+		if g.Kind == "assigned" {
+			assignedIDs = append(assignedIDs, g.ID)
+		}
+	}
+	rosterBy := map[int][]RosterMember{}
+	if roster, err := p.store.Roster(ctx, assignedIDs); err != nil {
+		// Cosmetic like the counts: the catalog is still editable without it.
+		p.errs.Report(ctx, "ranks/roster", err)
+	} else {
+		for _, m := range roster {
+			rosterBy[m.GroupID] = append(rosterBy[m.GroupID], m)
+		}
 	}
 	for i := range groups {
 		g := &groups[i]
@@ -85,7 +111,15 @@ func (p *Plugin) renderGroups(c *gin.Context) (template.HTML, error) {
 			DownloadDaily: g.limit(entDownloadDaily, defaultDownloadDaily),
 			APIDaily:      g.limit(entAPIDaily, defaultAPIDaily),
 			Members:       counts[g.ID],
+			Assigned:      g.Kind == "assigned",
+			Roster:        rosterBy[g.ID],
 		}
+		for k := range g.Grants {
+			if k != entDownloadDaily && k != entAPIDaily && k != entDMInitiate {
+				row.OtherGrants = append(row.OtherGrants, k)
+			}
+		}
+		sort.Strings(row.OtherGrants)
 		if g.ParentID != nil {
 			row.ParentIDValue = *g.ParentID
 		}

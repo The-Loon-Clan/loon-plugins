@@ -157,6 +157,41 @@
             <input type="hidden" name="id" value="{{.ID}}">
             <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
           </form>
+          {{if .OtherGrants}}
+          <div class="mt-1" style="font-size:0.72rem;">
+            <span class="text-muted">Also grants:</span>
+            {{range .OtherGrants}}<code class="ms-1">{{.}}</code>{{end}}
+          </div>
+          {{end}}
+          {{if .Assigned}}
+          {{$gid := .ID}}{{$gname := .Name}}
+          <div class="mt-2" style="font-size:0.75rem;">
+            <span class="text-muted">Members:</span>
+            {{range .Roster}}
+            <span class="d-inline-flex align-items-center gap-1 me-2">
+              {{.Username}}
+              {{if $.CanAssign}}
+              <form method="POST" action="/admin/p/groups/remove-member" class="d-inline"
+                    onsubmit="return confirm('Remove {{.Username}} from {{$gname}}?');">
+                <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                <input type="hidden" name="id" value="{{$gid}}">
+                <input type="hidden" name="user_id" value="{{.UserID}}">
+                <button type="submit" class="btn btn-link btn-sm p-0 text-danger" aria-label="Remove {{.Username}} from {{$gname}}">&times;</button>
+              </form>
+              {{end}}
+            </span>
+            {{else}}<span class="text-muted">none yet</span>{{end}}
+            {{if $.CanAssign}}
+            <form method="POST" action="/admin/p/groups/add-member" class="d-inline-flex align-items-center gap-1 mt-1">
+              <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+              <input type="hidden" name="id" value="{{$gid}}">
+              <input type="text" name="username" class="form-control form-control-sm" style="width:160px;"
+                     placeholder="username" aria-label="Username to add to {{$gname}}" required>
+              <button type="submit" class="btn btn-sm btn-outline-success">Add member</button>
+            </form>
+            {{end}}
+          </div>
+          {{end}}
         </td>
       </tr>
       {{else}}
