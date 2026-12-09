@@ -28,6 +28,60 @@ import (
 // member into a paid tier from here would be a free purchase, and into an
 // earned rung would fight the promotion sweep, which owns those.
 
+// isFormKey reports whether the group form edits this entitlement key itself
+// (download/api limits, the paid-tier DM ability).
+func isFormKey(k string) bool {
+	return k == entDownloadDaily || k == entAPIDaily || k == entDMInitiate
+}
+
+// confersAuthority reports whether a group is one whose STRUCTURE only an admin
+// may change — kind, parent, existence. True when it is hidden, or when it or
+// any ancestor grants a key beyond the form's own: tracker.access, say. Mods
+// keep full editing of ordinary rank tiers, which is the operator's standing
+// decision; what they lose is the ability to hand out authorisation by moving
+// a group under one that confers it, re-kinding it, or deleting it.
+//
+// A catalog read that fails answers true — the direction that asks for an admin
+// rather than the one that lets a mod through.
+func (p *Plugin) confersAuthority(ctx context.Context, id int) bool {
+	groups, err := p.store.Groups(ctx)
+	if err != nil {
+		return true
+	}
+	byID := make(map[int]*Group, len(groups))
+	for i := range groups {
+		byID[groups[i].ID] = &groups[i]
+	}
+	g, ok := byID[id]
+	if !ok {
+		return false
+	}
+	if !g.Visible {
+		return true
+	}
+	for k := range effectiveGrants(byID, id) {
+		if !isFormKey(k) {
+			return true
+		}
+	}
+	return false
+}
+
+// inheritsAuthority is confersAuthority's ancestor half over an already loaded
+// catalog, for rendering a page without a read per row.
+func inheritsAuthority(groups []Group, id int) bool {
+	byID := make(map[int]*Group, len(groups))
+	for i := range groups {
+		byID[groups[i].ID] = &groups[i]
+	}
+	for k := range effectiveGrants(byID, id) {
+		if !isFormKey(k) {
+			return true
+		}
+	}
+	return false
+}
+
 // lookupUser resolves a username through core. A host without the users
 // service gets an error rather than a guess.
 func (p *Plugin) lookupUser(ctx context.Context, name string) (*core.User, error) {

@@ -90,14 +90,14 @@
             </div>
             <div class="col-md-1">
               <label class="form-label mb-1" style="font-size:0.72rem;">Kind</label>
-              <select aria-label="Kind for {{.Name}}" name="kind" class="form-select form-select-sm">
+              <select aria-label="Kind for {{.Name}}" name="kind" class="form-select form-select-sm"{{if .Locked}} disabled title="Admin only: this group grants access"{{end}}>
                 {{$k := .Kind}}
                 {{range $.Kinds}}<option value="{{.}}"{{if eq . $k}} selected{{end}}>{{.}}</option>{{end}}
               </select>
             </div>
             <div class="col-md-2">
               <label class="form-label mb-1" style="font-size:0.72rem;">Parent</label>
-              <select aria-label="Parent group for {{.Name}}" name="parent_id" class="form-select form-select-sm">
+              <select aria-label="Parent group for {{.Name}}" name="parent_id" class="form-select form-select-sm"{{if .Locked}} disabled title="Admin only: this group grants access"{{end}}>
                 <option value="">— none —</option>
                 {{$pid := .ParentIDValue}}{{$self := .ID}}
                 {{range $.Groups}}{{if ne .ID $self}}
@@ -151,12 +151,14 @@
               </div>
             </div>
           </form>
+          {{if not .Locked}}
           <form method="POST" action="/admin/p/groups/delete" class="mt-1"
                 onsubmit="return confirm('Delete {{.Name}}? Members lose it immediately.');">
             <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
             <input type="hidden" name="id" value="{{.ID}}">
             <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
           </form>
+          {{end}}
           {{if .OtherGrants}}
           <div class="mt-1" style="font-size:0.72rem;">
             <span class="text-muted">Also grants:</span>

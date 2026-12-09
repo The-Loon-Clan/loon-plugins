@@ -54,7 +54,7 @@ func (p *Plugin) registerViews(c *core.Core) error {
 	return c.RegisterView(core.View{
 		Slug: "tracker", Title: "Tracker", Slot: core.SlotAdminPage,
 		Description: "Swarm oversight: torrents, and every member's ratio accounting.",
-		MinRole:     core.RoleMod,
+		MinRole:     core.RoleAdmin,
 		Nav:         core.NavHint{Group: "Operations"},
 		Render: func(gc *gin.Context) (template.HTML, error) {
 			return p.renderAdmin(gc.Request.Context(), gc.Query("sort"), gc.Query("msg"), gc.Query("err"))

@@ -47,6 +47,9 @@ type groupRowVM struct {
 	// (download/api limits, paid DM) — e.g. tracker.access — shown so an admin
 	// can see what joining the group actually hands out.
 	OtherGrants []string
+	// Locked: this viewer may not change the group's kind, parent or
+	// existence (a mod, on a group that confers authority — confersAuthority).
+	Locked bool
 	// ParentIDValue is 0 for "no parent", so the template can compare without
 	// dereferencing a pointer.
 	ParentIDValue int
@@ -115,11 +118,12 @@ func (p *Plugin) renderGroups(c *gin.Context) (template.HTML, error) {
 			Roster:        rosterBy[g.ID],
 		}
 		for k := range g.Grants {
-			if k != entDownloadDaily && k != entAPIDaily && k != entDMInitiate {
+			if !isFormKey(k) {
 				row.OtherGrants = append(row.OtherGrants, k)
 			}
 		}
 		sort.Strings(row.OtherGrants)
+		row.Locked = !vm.CanAssign && (!g.Visible || len(row.OtherGrants) > 0 || inheritsAuthority(groups, g.ID))
 		if g.ParentID != nil {
 			row.ParentIDValue = *g.ParentID
 		}
@@ -193,6 +197,14 @@ func (p *Plugin) actionUpdate(c *gin.Context) (template.HTML, error) {
 	if _, ok := c.GetPostForm("kind"); !ok {
 		g.Kind = cur.Kind
 	}
+	// Structural changes to a group that confers authority are admin-only
+	// (members.go, confersAuthority). A mod's kind change is ignored like a
+	// mod's visibility change: the stored value wins.
+	admin := p.viewerIsAdmin(c)
+	guarded := !admin && p.confersAuthority(ctx, id)
+	if guarded {
+		g.Kind = cur.Kind
+	}
 	// Visibility is admin-only: a mod's form posts the current value back, but
 	// trust the STORED value rather than the field, so a hand-crafted POST
 	// cannot publish a hidden group.
@@ -237,6 +249,12 @@ func (p *Plugin) actionUpdate(c *gin.Context) (template.HTML, error) {
 	// an absent parent_id means "not edited", not "detach from the parent".
 	want, provided := parentFromForm(c)
 	if provided && !sameParent(cur.ParentID, want) {
+		// Parents pass their grants DOWN, so moving a group is granting: a mod
+		// who could place the Uploader rung under a group conferring
+		// tracker.access would hand the tracker to every uploader.
+		if guarded || (!admin && want != nil && p.confersAuthority(ctx, *want)) {
+			return redirectGroupsErr(c, "only an admin may move a group that grants access, or place one under it")
+		}
 		switch err := p.store.SetParent(ctx, id, want); err {
 		case nil:
 		case ErrParentCycle:
@@ -256,6 +274,9 @@ func (p *Plugin) actionUpdate(c *gin.Context) (template.HTML, error) {
 
 func (p *Plugin) actionDelete(c *gin.Context) (template.HTML, error) {
 	id, _ := strconv.Atoi(c.PostForm("id"))
+	if !p.viewerIsAdmin(c) && p.confersAuthority(c.Request.Context(), id) {
+		return redirectGroupsErr(c, "only an admin may delete a group that grants access")
+	}
 	// Revoke BEFORE the delete: the membership rows cascade away with the
 	// group, and without them there is nothing left to say which grants to
 	// remove — they would linger until their expiry.

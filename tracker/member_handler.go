@@ -78,6 +78,7 @@ func (h *Handlers) IndexPage(c *gin.Context) {
 	h.render(c, "tracker_list.html", "Torrents", PageData{
 		Torrents: rows, Total: total, Totals: totals,
 		Passkey: pk, AnnounceURL: h.announceURL(pk), CSRFToken: h.csrf(c),
+		HasMagic: h.promotions != nil,
 	})
 }
 

@@ -37,7 +37,7 @@ pinned by goldens in `wire_golden_test.go` (announce/scrape bodies) and
 | `GET /tracker/t/:info_hash` | member + `tracker.access` | **One torrent's own page** — facts, the `.torrent`, the info-hash, the release cross-link, and every promotion ever cast on it. A static `/t/` prefix so it cannot collide with `/my` or `/download` in Gin's tree. Reached from the list's torrent name. |
 | `GET /tracker/download/:info_hash` | member + `tracker.access` | Splices the member's passkey into the announce URL; `info_bytes` are spliced **unchanged**. |
 | `POST /tracker/passkey/rotate` | member + `tracker.access` | Returns the new key with a warning: rotating invalidates every `.torrent` already downloaded. |
-| `GET /admin/p/tracker` | `RoleMod` (host admin gate) | One page — torrents plus every member's accounting. |
+| `GET /admin/p/tracker` | `RoleAdmin` (host admin gate) | One page — torrents plus every member's accounting. Admin, not mod, since 2026-12-09: it names every member with their ratio, and on a host that gives the tracker to one group, staff outside it should not be reading testers' figures. |
 
 The torrent page exists because there was no such thing: the tracker was a flat
 list, so any surface wanting to act on ONE torrent had to be reached by pasting
@@ -161,7 +161,7 @@ not there is indistinguishable from one that is broken.
 
 - Extensions CONSUMED (`Core.Lookup`): **(none)** — the entitlement is read
   through `core.Entitlements`, not a plugin capability.
-- Views registered: one `SlotAdminPage` (`tracker`, `RoleMod`, nav group
+- Views registered: one `SlotAdminPage` (`tracker`, `RoleAdmin`, nav group
   "Operations").
 
 `NewGate` fails **closed** on both checks: a host that wired no entitlements

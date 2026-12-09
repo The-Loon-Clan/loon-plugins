@@ -30,6 +30,23 @@ import (
 // rather than failing Provision: a widget that could not register is a missing
 // card, not a reason to refuse to run a tracker.
 func (p *Plugin) registerWidgets(c *core.Core) {
+	// Every widget here describes the tracker or a member's use of it, so every
+	// one renders only for a viewer holding tracker.access — the same gate the
+	// tracker's pages use. Until 2026-12-09 these checked only "signed in", so
+	// a host that gave the tracker to one group still showed the swarm, an
+	// "Open the tracker" link that bounced, and a REMOVED member's old announce
+	// URL to everyone on /profile.
+	entitled := func(gc *gin.Context) (*core.User, bool) {
+		if c.Auth == nil || p.h == nil {
+			return nil, false
+		}
+		u, ok := c.Auth.CurrentUser(gc)
+		if !ok || u == nil || !p.h.gate.Entitled(gc.Request.Context(), u.ID) {
+			return nil, false
+		}
+		return u, true
+	}
+
 	// ── the viewer's own standing ───────────────────────────────────────────
 	//
 	// Not Public: a ratio is the viewer's own business, and the host applies
@@ -41,11 +58,8 @@ func (p *Plugin) registerWidgets(c *core.Core) {
 		Description: "Upload, download and ratio for the signed-in member.",
 		Weight:      10,
 		Render: func(gc *gin.Context) (template.HTML, error) {
-			if c.Auth == nil {
-				return "", nil
-			}
-			u, ok := c.Auth.CurrentUser(gc)
-			if !ok || u == nil {
+			u, ok := entitled(gc)
+			if !ok {
 				return "", nil
 			}
 			t, err := p.store.Totals(gc.Request.Context(), u.ID)
@@ -91,11 +105,8 @@ func (p *Plugin) registerWidgets(c *core.Core) {
 		Description: "The passkey URL to paste into a torrent client.",
 		Weight:      12,
 		Render: func(gc *gin.Context) (template.HTML, error) {
-			if c.Auth == nil {
-				return "", nil
-			}
-			u, ok := c.Auth.CurrentUser(gc)
-			if !ok || u == nil {
+			u, ok := entitled(gc)
+			if !ok {
 				return "", nil
 			}
 			pk, has, err := p.store.Passkey(gc.Request.Context(), u.ID)
@@ -118,14 +129,18 @@ func (p *Plugin) registerWidgets(c *core.Core) {
 
 	// ── the swarm, site-wide ────────────────────────────────────────────────
 	//
-	// Public: it describes the tracker rather than a member.
+	// Not Public any more: on a private tracker the size of the swarm is part
+	// of what membership buys, and showing it to everyone advertised a feature
+	// most viewers cannot open.
 	_ = c.RegisterWidget(core.Widget{
 		Slug:        "tracker-swarm",
 		Title:       "Tracker",
 		Description: "Site-wide torrent, peer and snatch totals.",
-		Public:      true,
 		Weight:      20,
 		Render: func(gc *gin.Context) (template.HTML, error) {
+			if _, ok := entitled(gc); !ok {
+				return "", nil
+			}
 			// limit 0 takes the store's default page; the TOTAL is what matters
 			// and the rows carry the counters to sum.
 			rows, total, err := p.store.ListTorrents(gc.Request.Context(), 500, 0)
@@ -156,10 +171,12 @@ func (p *Plugin) registerWidgets(c *core.Core) {
 		Slug:        "release-swarm",
 		Title:       "Swarm",
 		Description: "Seeders and leechers for the release being viewed.",
-		Public:      true,
 		Regions:     []string{"release", "sidebar-left", "sidebar-right"},
 		Weight:      30,
 		Render: func(gc *gin.Context) (template.HTML, error) {
+			if _, ok := entitled(gc); !ok {
+				return "", nil
+			}
 			ref, ok := core.WidgetItem(gc)
 			// The KIND is checked, not just the id: an id alone is how a
 			// release widget renders against a forum thread id and shows a

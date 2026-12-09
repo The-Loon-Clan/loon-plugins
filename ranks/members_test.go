@@ -142,3 +142,52 @@ func TestGroupsPageShowsAssignedRoster(t *testing.T) {
 		t.Error("a mod is handed the add-member control")
 	}
 }
+
+// A mod must not be able to hand out authorisation by structure: moving an
+// ordinary rung under a group that confers tracker.access would grant it to
+// every member of the rung, and deleting that group would end the beta.
+func TestModCannotRestructureAnAuthorityGroup(t *testing.T) {
+	p, st, _ := membersPlugin(t, core.RoleMod)
+	trackers := seedGroup(t, st, &Group{Name: "Trackers", Kind: "assigned", Visible: false, DurationDays: 30,
+		Grants: map[string]int64{"tracker.access": 1}})
+	uploader := seedGroup(t, st, &Group{Name: "Uploader", Kind: "earned", Visible: true, DurationDays: 30})
+	ctx := context.Background()
+
+	loc := post(t, func(c *gin.Context) (string, error) { h, err := p.actionUpdate(c); return string(h), err },
+		url.Values{"id": {strconv.Itoa(uploader.ID)}, "name": {"Uploader"}, "kind": {"earned"},
+			"visible": {"1"}, "parent_id": {strconv.Itoa(trackers.ID)}})
+	if !strings.Contains(loc, "error=") {
+		t.Fatalf("mod re-parent under Trackers redirected to %q, want an error", loc)
+	}
+	if g, _ := st.Group(ctx, uploader.ID); g.ParentID != nil {
+		t.Fatalf("Uploader was moved under group %d by a mod", *g.ParentID)
+	}
+
+	loc = post(t, func(c *gin.Context) (string, error) { h, err := p.actionDelete(c); return string(h), err },
+		url.Values{"id": {strconv.Itoa(trackers.ID)}})
+	if !strings.Contains(loc, "error=") {
+		t.Fatalf("mod delete of Trackers redirected to %q, want an error", loc)
+	}
+	if _, err := st.Group(ctx, trackers.ID); err != nil {
+		t.Fatalf("Trackers deleted by a mod: %v", err)
+	}
+
+	// Re-kinding it to paid is ignored, like a mod's visibility change.
+	post(t, func(c *gin.Context) (string, error) { h, err := p.actionUpdate(c); return string(h), err },
+		url.Values{"id": {strconv.Itoa(trackers.ID)}, "name": {"Trackers"}, "kind": {"paid"}})
+	if g, _ := st.Group(ctx, trackers.ID); g.Kind != "assigned" {
+		t.Fatalf("mod changed Trackers' kind to %q", g.Kind)
+	}
+}
+
+// An admin keeps every power over it.
+func TestAdminCanDeleteAnAuthorityGroup(t *testing.T) {
+	p, st, _ := membersPlugin(t, core.RoleAdmin)
+	trackers := seedGroup(t, st, &Group{Name: "Trackers", Kind: "assigned", Visible: false, DurationDays: 30,
+		Grants: map[string]int64{"tracker.access": 1}})
+	loc := post(t, func(c *gin.Context) (string, error) { h, err := p.actionDelete(c); return string(h), err },
+		url.Values{"id": {strconv.Itoa(trackers.ID)}})
+	if !strings.Contains(loc, "ok=1") {
+		t.Fatalf("admin delete redirected to %q, want ok", loc)
+	}
+}
