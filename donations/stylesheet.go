@@ -202,6 +202,11 @@ const donationsCSS = `/* from admin_donate.html */
         .perk-card .perk-body { min-width: 0; }
         .perk-card .perk-title { font-size: 0.82rem; font-weight: 600; color: var(--text-primary); }
         .perk-card .perk-desc { font-size: 0.7rem; color: var(--text-muted); line-height: 1.4; margin-top: 2px; }
+        .perk-card .perk-soon {
+            display: inline-block; margin-left: 0.35rem; padding: 0 0.45rem;
+            font-size: 0.62rem; font-weight: 600; line-height: 1.5; vertical-align: 1px;
+            border: 1px solid var(--border); border-radius: 999px; color: var(--text-muted);
+        }
         .perk-immunity   .perk-icon { background: rgba(91,138,245,0.15); color: #85b4ff; }
         .perk-avatar     .perk-icon { background: rgba(167,139,250,0.18); color: #c0a4ff; }
         .perk-border     .perk-icon { background: rgba(245,158,11,0.15); color: #f59e0b; }

@@ -249,62 +249,62 @@
                     <div class="col-md-6"><div class="perk-card perk-immunity">
                         <span class="perk-icon">🛡</span>
                         <div class="perk-body">
-                            <div class="perk-title">Account Immunity</div>
+                            <div class="perk-title">Account Immunity{{if not (index $.PerksLive "immunity")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
                             <div class="perk-desc">Your account will never be removed for inactivity while your donor status is active.</div>
                         </div>
                     </div></div>
                     <div class="col-md-6"><div class="perk-card perk-avatar">
                         <span class="perk-icon">🖼</span>
                         <div class="perk-body">
-                            <div class="perk-title">Animated Avatars</div>
+                            <div class="perk-title">Animated Avatars{{if not (index $.PerksLive "avatar")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
                             <div class="perk-desc">Upload GIF/WebP avatars and show off your style.</div>
                         </div>
                     </div></div>
                     <div class="col-md-6"><div class="perk-card perk-border">
                         <span class="perk-icon">▣</span>
                         <div class="perk-body">
-                            <div class="perk-title">Profile Borders</div>
+                            <div class="perk-title">Profile Borders{{if not (index $.PerksLive "border")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
                             <div class="perk-desc">Exclusive donor profile borders to stand out.</div>
                         </div>
                     </div></div>
                     <div class="col-md-6"><div class="perk-card perk-effects">
                         <span class="perk-icon">✨</span>
                         <div class="perk-body">
-                            <div class="perk-title">Profile Effects</div>
+                            <div class="perk-title">Profile Effects{{if not (index $.PerksLive "effects")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
                             <div class="perk-desc">Unlock cool profile effects like rain, stars, blossoms and more.</div>
                         </div>
                     </div></div>
                     <div class="col-md-6"><div class="perk-card perk-badge">
                         <span class="perk-icon">🏅</span>
                         <div class="perk-body">
-                            <div class="perk-title">Donor Badges</div>
+                            <div class="perk-title">Donor Badges{{if not (index $.PerksLive "badge")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
                             <div class="perk-desc">Show your support with exclusive donor badges.</div>
                         </div>
                     </div></div>
                     <div class="col-md-6"><div class="perk-card perk-perm">
                         <span class="perk-icon">⭐</span>
                         <div class="perk-body">
-                            <div class="perk-title">Permanent Recognition</div>
+                            <div class="perk-title">Permanent Recognition{{if not (index $.PerksLive "permanent")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
                             <div class="perk-desc">Special legacy badges that are never removed. Ever.</div>
                         </div>
                     </div></div>
                     <div class="col-md-6"><div class="perk-card perk-points">
                         <span class="perk-icon">🪙</span>
                         <div class="perk-body">
-                            <div class="perk-title">Bonus Points</div>
+                            <div class="perk-title">Bonus Points{{if not (index $.PerksLive "points")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
                             <div class="perk-desc">Donations convert into points for downloads and requests.</div>
                         </div>
                     </div></div>
                     <div class="col-md-6"><div class="perk-card perk-extra">
                         <span class="perk-icon">🎁</span>
                         <div class="perk-body">
-                            <div class="perk-title">Extra Features</div>
+                            <div class="perk-title">Extra Features{{if not (index $.PerksLive "extra")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
                             <div class="perk-desc">Access to future perks, themes, events and premium features.</div>
                         </div>
                     </div></div>
                 </div>
                 <div class="perks-note">
-                    🎁 Perks are granted automatically when you reach a donation tier and are refreshed every month.
+                    {{if .AllPerksLive}}🎁 Perks are granted automatically when you reach a donation tier and are refreshed every month.{{else if .AnyPerkLive}}🎁 Perks marked <em>Coming soon</em> are not live yet. The others are credited automatically once your payment confirms.{{else}}🎁 These perks are coming soon &mdash; none of them are live yet.{{end}}
                 </div>
             </div>
 
@@ -312,7 +312,7 @@
                 <div class="section-head mt-0">
                     <h2>Donator Tiers &amp; Rewards</h2>
                 </div>
-                <p class="section-sub">Higher tiers include all lower tier perks.</p>
+                <p class="section-sub">Higher tiers include all lower tier perks.{{if not .AllPerksLive}} A perk marked <em>Coming soon</em> above is not live yet at any tier.{{end}}</p>
                 {{/* The ladder is DATA, not markup. It used to be five cards
                      named Rain, Storm, Monsoon, Typhoon and Legendary
                      Supporter — the weather motif of the site this plugin was
@@ -518,7 +518,7 @@
             <h3>Send a Donation</h3>
             {{if .IsAnon}}
             <p class="fs-xs text-muted mt-0">
-                Tip: <a href="/login">log in</a> first so we can credit points and the Donator title to your account.
+                Tip: <a href="/login">log in</a> first so the donation is credited to your account.
             </p>
             {{end}}
             <div class="mt-2">

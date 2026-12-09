@@ -128,6 +128,12 @@ type donatePageVM struct {
 	// The donor ladder, from donate_tiers or the plain default. See
 	// tiers.go for why it is not five cards in the markup any more.
 	Tiers []DonorTier
+	// PerksLive holds the perk keys this host delivers (perks.go); every
+	// other perk card renders "Coming soon". AnyPerkLive/AllPerksLive pick
+	// the wording that promises only what is true.
+	PerksLive    map[string]bool
+	AnyPerkLive  bool
+	AllPerksLive bool
 }
 
 // adminDonateVM mirrors the AdminDonatePage handler's data, key for key.
@@ -138,6 +144,7 @@ type adminDonateVM struct {
 	Edit          *SiteCost
 	Config        DonationPointsConfig
 	LockingGroups string
+	PerksLive     string // donate_perks_live, normalised CSV
 	Preview       []DonationPointsRow
 	DonateEnabled bool
 	Donations     []*Donation

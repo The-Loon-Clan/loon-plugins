@@ -158,6 +158,7 @@ func (h *Handlers) AdminDonatePage(c *gin.Context) {
 
 	editCost := pickCostByQueryID(costs, c.Query("edit"))
 	donateEnabled := h.deps.IsDonateEnabled()
+	perksCSV, _ := h.deps.Settings.GetSetting(ctx, settingPerksLive)
 	h.render(c, http.StatusOK, "Donate (admin)", "admin_donate.html",
 		&adminDonateVM{
 			IsAdmin:       isAdmin,
@@ -165,6 +166,7 @@ func (h *Handlers) AdminDonatePage(c *gin.Context) {
 			Edit:          editCost,
 			Config:        cfg,
 			LockingGroups: lockingGroups,
+			PerksLive:     normalizePerksLive(perksCSV),
 			Preview:       preview,
 			DonateEnabled: donateEnabled,
 			Donations:     donations,
@@ -529,6 +531,10 @@ func (h *Handlers) SaveDonatePoints(c *gin.Context) {
 		}
 	}
 	set("donate_locking_groups", strings.Join(clean, ","))
+	// Which perks this site actually delivers (perks.go). Unknown keys are
+	// dropped here, so a typo shows up as a still-"Coming soon" card on the
+	// next page view rather than as a setting that silently matches nothing.
+	set(settingPerksLive, normalizePerksLive(c.PostForm("perks_live")))
 
 	// Master enable/disable. Drives both the public route's 404 gate
 	// and the navbar's hide-for-non-admins logic. Goes through the

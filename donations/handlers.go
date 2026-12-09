@@ -309,6 +309,7 @@ func (h *Handlers) DonatePage(c *gin.Context) {
 	}
 
 	tipJarGoals := loadTipJarGoals(c, h)
+	live := perksLive(ctx, h.deps.Settings)
 	h.render(c, http.StatusOK, "Donate & Costs", "help_donate.html",
 		&donatePageVM{
 			Groups:          groups,
@@ -326,5 +327,8 @@ func (h *Handlers) DonatePage(c *gin.Context) {
 			Tiers:           donorTiers(ctx, h.deps.Settings),
 			Packages:        pkgViews,
 			FundedPackages:  fundedPkgs,
+			PerksLive:       live,
+			AnyPerkLive:     len(live) > 0,
+			AllPerksLive:    len(live) == len(donorPerkKeys),
 		})
 }
