@@ -309,6 +309,11 @@ func (p *Plugin) Provision(c *core.Core) error {
 	if err := p.registerByslugGranter(c); err != nil {
 		return err
 	}
+	// The catalogue's words, for pages that show a metric to a member (the
+	// achievements board says "12 of 30 days", not the source key).
+	if err := c.Register(pluginapi.SourceLabelsName, pluginapi.SourceLabelsFunc(p.sourceLabels)); err != nil {
+		return fmt.Errorf("rewards: register source labels: %w", err)
+	}
 	// Listen to the site. Done AFTER every plugin has provisioned would be
 	// better -- an emitter declaring later is not seen here -- but Boot
 	// provisions in dependency order and there is no post-Boot hook, so an

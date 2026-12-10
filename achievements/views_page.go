@@ -29,25 +29,6 @@ import (
 // both read and written without the host growing a column, a form field and a
 // POST handler on the plugin's behalf.
 
-// memberPageVM is the page as a member reads it.
-type memberPageVM struct {
-	// SignedIn separates "you have earned none of these" from "we do not know
-	// who you are", which are different sentences on the same page.
-	SignedIn bool
-	// Card is the member's own achievements card — the same fragment their
-	// profile shows — or empty when they have earned nothing and started
-	// nothing.
-	Card template.HTML
-	// Hidden is the current state of the opt-out, so the checkbox reflects the
-	// stored answer rather than always rendering unticked.
-	Hidden bool
-	// Catalogue is every enabled, non-secret achievement, rendered by the same
-	// code the wiki content block uses.
-	Catalogue template.HTML
-	CSRFToken string
-	Msg, Err  string
-}
-
 // registerMemberPage mounts the page at the host's site-page convention
 // (GET /p/achievements, POST /p/achievements/visibility).
 //
@@ -80,29 +61,19 @@ func (p *Plugin) renderMemberPage(gc *gin.Context) (template.HTML, error) {
 		return "", nil
 	}
 	ctx := gc.Request.Context()
-	vm := memberPageVM{
-		Msg:       gc.Query("msg"),
-		Err:       pageError(gc),
-		CSRFToken: pluginapi.CSRFToken(p.core, gc),
+	var uid int64
+	if u, ok := p.viewer(gc); ok {
+		uid = u.ID
 	}
-
-	catalogue, err := p.renderCatalogue(ctx)
+	vm, err := p.boardFor(gc, uid)
 	if err != nil {
 		return "", err
 	}
-	vm.Catalogue = catalogue
-
-	if u, ok := p.viewer(gc); ok {
-		vm.SignedIn = true
-		// self=true: this is the member's own page, so their in-progress bars
-		// belong on it. That is the same rule the profile card applies, read
-		// from the same function.
-		card, err := p.renderCardFor(gc, u.ID, true)
-		if err != nil {
-			return "", err
-		}
-		vm.Card = card
-		hidden, err := p.store.ProfileHidden(ctx, u.ID)
+	vm.SignedIn = uid > 0
+	vm.Msg, vm.Err = gc.Query("msg"), pageError(gc)
+	vm.CSRFToken = pluginapi.CSRFToken(p.core, gc)
+	if vm.SignedIn {
+		hidden, err := p.store.ProfileHidden(ctx, uid)
 		if err != nil {
 			return "", err
 		}

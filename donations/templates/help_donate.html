@@ -246,6 +246,17 @@
                      they describe what every donor gets regardless of
                      amount; tier-specific perks are in the Tiers panel. */}}
                 <div class="row g-2">
+                    {{/* The one perk every donor gets on the day, and the
+                         only one with no "Coming soon": what the money does.
+                         Numbers from the host (Deps.Impact); without them the
+                         line is said plainly. */}}
+                    <div class="col-12"><div class="perk-card perk-fuzzy">
+                        <span class="perk-icon">♡</span>
+                        <div class="perk-body">
+                            <div class="perk-title">A warm fuzzy feeling</div>
+                            <div class="perk-desc">{{if and .ImpactMembers .ImpactDownloads}}You're helping {{commas .ImpactMembers}} members find anime &mdash; {{commas .ImpactDownloads}} downloads so far, and counting.{{else}}You're helping everyone here find anime, and keeping {{site}} free to use.{{end}}</div>
+                        </div>
+                    </div></div>
                     <div class="col-md-6"><div class="perk-card perk-immunity">
                         <span class="perk-icon">🛡</span>
                         <div class="perk-body">

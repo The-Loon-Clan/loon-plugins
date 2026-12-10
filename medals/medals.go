@@ -93,7 +93,12 @@ func (p *Plugin) Metadata() core.Metadata {
 		// the tracker is involved, so it belongs to both halves.
 		Flavours:   []string{core.FlavourAny},
 		Migrations: migrations,
-		Processes:  []string{"web"},
+		// The worker too, for one thing only: a reward's medal payout can
+		// settle there (per-unit rewards run on the worker's maintain loop),
+		// and the host's payout handler looks this plugin's granter up at
+		// settle time. Without it every worker-settled medal payout failed.
+		// On the worker, Provision registers the granter and stops.
+		Processes: []string{"web", "worker"},
 	}
 }
 
@@ -104,6 +109,18 @@ func (p *Plugin) Provision(c *core.Core) error {
 		return fmt.Errorf("medals: Core.Storage.SchemaDB is nil")
 	}
 	p.st = NewPGStore(db.DB())
+
+	// The granter first, and on the worker nothing else: the pages, the worn
+	// medals and the multiplier source belong to the web process. The
+	// multiplier in particular stays off the worker, where registering it
+	// would start scaling points that process pays by worn medals — a change
+	// in what members earn, not a fix.
+	if err := c.Register(pluginapi.MedalGranterName, pluginapi.MedalGranter(granter{p.st})); err != nil {
+		return fmt.Errorf("medals: register granter: %w", err)
+	}
+	if c.Process == "worker" {
+		return nil
+	}
 
 	if err := p.parseTemplates(); err != nil {
 		return err
@@ -135,12 +152,8 @@ func (p *Plugin) Provision(c *core.Core) error {
 		p.icons = fn
 	}
 
-	// The published answers. All three are ours to answer regardless of who
-	// listens; the granter especially — the host's rewards.payout.medal
-	// handler resolves it lazily at settle time, so order never matters.
-	if err := c.Register(pluginapi.MedalGranterName, pluginapi.MedalGranter(granter{p.st})); err != nil {
-		return fmt.Errorf("medals: register granter: %w", err)
-	}
+	// The published answers (the granter is registered above). Ours to
+	// answer regardless of who listens.
 	if err := c.Register(pluginapi.WornMedalsName,
 		pluginapi.WornMedalsFunc(func(ctx context.Context, userID int64) ([]pluginapi.WornMedal, error) {
 			return p.st.Worn(ctx, userID)

@@ -507,3 +507,26 @@ func TestRenderContracts(t *testing.T) {
 		t.Errorf("renderError did not cross the seam: code=%d title=%q", gotCode, gotTitle)
 	}
 }
+
+// The warm-fuzzy line: with the host's numbers it names them, grouped; with
+// none it still says something true rather than "0 members".
+func TestDonatePageSaysWhatTheMoneyDoes(t *testing.T) {
+	vm := donatePageFixture()
+	vm.ImpactMembers, vm.ImpactDownloads = 5439, 198422
+	out := testRenderDonate(t, false, "help_donate.html", vm)
+	if !strings.Contains(out, "You're helping 5,439 members find anime &mdash; 198,422 downloads so far") {
+		t.Error("the impact line is missing its numbers")
+	}
+	bare := testRenderDonate(t, false, "help_donate.html", donatePageFixture())
+	if strings.Contains(bare, " 0 members") || !strings.Contains(bare, "You're helping everyone here find anime") {
+		t.Error("with no numbers the line should be said plainly, not as zero")
+	}
+}
+
+func TestCommas(t *testing.T) {
+	for in, want := range map[int64]string{0: "0", 999: "999", 1000: "1,000", 198422: "198,422", 1234567: "1,234,567", -1000: "-1,000"} {
+		if got := commas(in); got != want {
+			t.Errorf("commas(%d) = %q, want %q", in, got, want)
+		}
+	}
+}

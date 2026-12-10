@@ -78,6 +78,13 @@ type Deps struct {
 	// LookupUserID resolves a username (case-insensitive on the
 	// ameNZB host) to a user id for manual-donation attribution.
 	LookupUserID func(ctx context.Context, username string) (int, bool)
+
+	// Impact is how many members the site serves and how many downloads it
+	// has handed out, for the donate page's "warm fuzzy feeling" line —
+	// "you're helping 5,439 members find anime". Optional: nil, or zeros,
+	// and the line is said without numbers. The host should answer from a
+	// cache: this runs on every view of a public page.
+	Impact func(ctx context.Context) (members, downloads int64)
 }
 
 var deps *Deps

@@ -4,6 +4,7 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -65,8 +66,10 @@ func parseTemplates() error {
 			}
 			return 0
 		},
-		"inc":  func(i int) int { return i + 1 },
-		"list": func(items ...any) []any { return items },
+		"inc": func(i int) int { return i + 1 },
+		// commas groups thousands: 198422 is "198,422".
+		"commas": commas,
+		"list":   func(items ...any) []any { return items },
 		"deref": func(p *int) int {
 			if p == nil {
 				return 0
@@ -134,6 +137,10 @@ type donatePageVM struct {
 	PerksLive    map[string]bool
 	AnyPerkLive  bool
 	AllPerksLive bool
+	// ImpactMembers / ImpactDownloads: Deps.Impact, zero when the host
+	// gives none (the line is then said without numbers).
+	ImpactMembers   int64
+	ImpactDownloads int64
 }
 
 // adminDonateVM mirrors the AdminDonatePage handler's data, key for key.
@@ -188,4 +195,24 @@ func (h *Handlers) render(c *gin.Context, status int, title, name string, vm don
 // parameter added because the BTCPay-unconfigured 503 carries custom copy.
 func (h *Handlers) renderError(c *gin.Context, code int, title, msg string) {
 	h.deps.RenderError(c, code, title, msg)
+}
+
+// commas groups thousands for the page's member-facing counts.
+func commas(n int64) string {
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	s := strconv.FormatInt(n, 10)
+	var b strings.Builder
+	for i, r := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(r)
+	}
+	if neg {
+		return "-" + b.String()
+	}
+	return b.String()
 }

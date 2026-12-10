@@ -1,26 +1,25 @@
 {{/* The member's achievements page (loon SlotSitePage, GET /p/achievements).
-     A fragment — the host supplies the page chrome.
+     A fragment — the host supplies the page chrome, and this opens its own
+     container (FRAGMENTS.md). The view is built by buildBoard (board.go).
 
-     Three parts, in the order a reader wants them: what YOU have, how it is
-     published, and what there is to earn. The catalogue is last because it is
-     the same table the wiki block renders and the least personal thing here.
+     Top: how far along you are, and the badge you are closest to. Then a tab
+     per category. The overview shows each category as a row of badges plus
+     your latest unlocks; a category tab shows its full cards. Tiers climb each
+     series in the store's colours, so a Mythic badge and item read alike.
 
      The visibility form posts to the host's site-page action convention,
-     POST /p/<slug>/<action>. That URL is hardcoded because it is a contract
-     loon documents for this slot, the same way the admin fragment hardcodes
-     its own. */}}
+     POST /p/<slug>/<action>. */}}
 {{define "achievements_page.html"}}
+<div class="container mt-4 page-wide ach-board">
 
-{{if .Msg}}<div class="notice notice--success">
+{{if .Msg}}<div class="notice notice--success mb-3">
     <span>
         {{if eq .Msg "shown"}}Your achievements are shown on your public profile.
         {{else if eq .Msg "hidden"}}Your achievements are now hidden from everyone but you.
         {{else}}Done.{{end}}
     </span>
 </div>{{end}}
-{{/* A CODE, not a sentence (CHECKLIST §10), and the host's notice rather
-     than Bootstrap's alert. */}}
-{{if .Err}}<div class="notice notice--danger">
+{{if .Err}}<div class="notice notice--danger mb-3">
     <span>
         {{if eq .Err "unavailable"}}Achievements are not available right now.
         {{else if eq .Err "savefailed"}}That did not save. Please try again.
@@ -28,52 +27,157 @@
     </span>
 </div>{{end}}
 
-{{if .SignedIn}}
-  {{/* The same card a profile shows, from the same code — so this page cannot
-       drift into a second opinion about what a member has earned. */}}
-  {{if .Card}}
-  {{.Card}}
-  {{else}}
-  <div class="panelV2 mb-3" style="background:var(--bg-elevated); border:1px solid var(--border);">
-    <div class="panel__body py-3 fs-md">
-      <span class="text-muted">
-        You have not earned any achievements yet. Everything below is up for grabs.
-      </span>
-    </div>
-  </div>
-  {{end}}
-
-  <form method="POST" action="/p/achievements/visibility"
-        class="panelV2 mb-3" style="background:var(--bg-elevated); border:1px solid var(--border);">
-    <div class="panel__body py-3">
-      <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
-      <div class="form-check">
-        <input class="form-check-input" type="checkbox" name="hidden" value="1" id="ach-hidden"
-               {{if .Hidden}}checked{{end}}>
-        <label class="form-check-label fs-sm" for="ach-hidden">
-          Hide my achievements from other members
-        </label>
-        <div class="form-text fs-2xs">
-          Your badges are shown on your profile to anyone who visits it — that is what makes
-          them worth earning. Tick this to keep them to yourself. You will still see them
-          here and on your own profile either way.
+<section class="ach-top">
+    <div class="ach-top__summary">
+        {{/* The ring: circumference 2*pi*42 = 263.9. */}}
+        <div class="ach-ring-wrap">
+            <svg class="ach-ring" viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="50" r="42" class="ach-ring__track"/>
+                <circle cx="50" cy="50" r="42" class="ach-ring__fill" stroke-dasharray="{{ringDash .Percent}} 263.9"/>
+            </svg>
+            {{if .SignedIn}}<span>{{.Percent}}%</span>{{end}}
         </div>
-      </div>
-      <button type="submit" class="button button--sm button--primary mt-3">Save</button>
+        <div class="ach-top__stats">
+            <div class="ach-top__count"><strong>{{if .SignedIn}}{{.Earned}}{{else}}{{.Total}}{{end}}</strong> <span>{{if .SignedIn}}of {{.Total}} unlocked{{else}}to earn{{end}}</span></div>
+            {{if .SignedIn}}
+            <div class="ach-top__meta">{{.ThisMonth}} this month{{if not .LatestAt.IsZero}} &middot; latest {{day .LatestAt}}{{end}}</div>
+            {{else}}
+            <div class="ach-top__meta">Sign in to see which of these you have earned.</div>
+            {{end}}
+        </div>
     </div>
-  </form>
+    <div class="ach-top__next">
+        <div class="ach-eyebrow">Next up</div>
+        {{with .NextUp}}
+        <div class="ach-next ach-card--{{.Tier}}">
+            <span class="ach-next__medal is-locked">{{template "ach-medal" .}}</span>
+            <div class="ach-next__body">
+                <div class="ach-next__title">
+                    <strong>{{.Name}}</strong>
+                    <span class="ach-tier">{{.Tier}}</span>
+                    {{if .Pays}}<span class="ach-next__pays">Comes with a reward</span>{{end}}
+                </div>
+                <span class="ach-bar" role="progressbar" aria-valuenow="{{.Percent}}" aria-valuemin="0" aria-valuemax="100" aria-label="{{.Name}} progress"><span style="width:{{.Percent}}%"></span></span>
+                <div class="ach-next__foot">
+                    <span>{{.Progress}} of {{.Threshold}}{{with .Units}} {{.}}{{end}}</span>
+                    <span>{{.Remaining}}{{with .Units}} {{.}}{{end}} to go</span>
+                </div>
+            </div>
+        </div>
+        {{else}}
+        <p class="ach-top__meta mb-0">{{if $.SignedIn}}Nothing in progress yet. Everything below is up for grabs.{{else}}What you are closest to shows here once you sign in.{{end}}</p>
+        {{end}}
+    </div>
+</section>
+
+<nav class="ach-tabs" aria-label="Achievement categories">
+    <a class="ach-tabs__tab{{if not .Active}} is-active{{end}}" href="{{.OverHref}}"{{if not .Active}} aria-current="page"{{end}}>Overview</a>
+    {{range .Groups}}
+    <a class="ach-tabs__tab{{if eq $.Tab .Key}} is-active{{end}}" href="{{.Href}}"{{if eq $.Tab .Key}} aria-current="page"{{end}}>{{.Label}} <span>{{if $.SignedIn}}{{.Earned}}/{{end}}{{.Total}}</span></a>
+    {{end}}
+</nav>
+
+{{with .Active}}
+{{/* One category: its full cards. */}}
+<section aria-label="{{.Label}}">
+    <ul class="ach-board__grid">
+        {{range .Cards}}<li>{{template "ach-card" .}}</li>{{end}}
+        {{range $i, $_ := slots .Locked}}<li><div class="ach-card is-locked ach-card--common">
+            <span class="ach-card__medal">{{template "ach-secret"}}</span>
+            <strong class="ach-card__name">Secret</strong>
+            <span class="ach-card__how">Earn it to find out what it is.</span>
+        </div></li>{{end}}
+    </ul>
+</section>
 {{else}}
-  <div class="panelV2 mb-3" style="background:var(--bg-elevated); border:1px solid var(--border);">
-    <div class="panel__body py-3 fs-md">
-      <span class="text-muted">Sign in to see which of these you have earned.</span>
+{{/* The overview: each category as a row of badges, and your latest unlocks. */}}
+<div class="ach-overview">
+    <div class="ach-overview__groups">
+        {{range .Groups}}
+        <section class="ach-group">
+            <div class="ach-group__head">
+                <h3>{{.Label}}</h3>
+                <span>{{if $.SignedIn}}{{.Earned}} of {{.Total}}{{else}}{{.Total}} badges{{end}}</span>
+            </div>
+            {{if $.SignedIn}}<span class="ach-bar ach-bar--group"><span style="width:{{.Percent}}%"></span></span>{{end}}
+            <div class="ach-group__medals">
+                {{range .Cards}}<span class="ach-group__medal ach-card--{{.Tier}}{{if .Earned}} is-earned{{else}} is-locked{{end}}" title="{{.Name}}{{if .Earned}} — earned {{day .EarnedAt}}{{else if .HasProgress}} — {{.Progress}} of {{.Threshold}}{{end}}">{{template "ach-medal" .}}</span>{{end}}
+                {{range $i, $_ := slots .Locked}}<span class="ach-group__medal is-locked" title="Secret">{{template "ach-secret"}}</span>{{end}}
+            </div>
+            <a class="ach-group__open" href="{{.Href}}">Open {{.Label}}</a>
+        </section>
+        {{end}}
     </div>
-  </div>
+    {{if and .SignedIn .Latest}}
+    <aside class="ach-latest">
+        <div class="ach-latest__head"><h3>Latest unlocks</h3><span>{{.Earned}}</span></div>
+        <ul>
+            {{range .Latest}}
+            <li class="ach-card--{{.Tier}}">
+                <span class="ach-latest__medal is-earned">{{template "ach-medal" .}}</span>
+                <span class="ach-latest__what"><strong>{{.Name}}</strong><span>{{.Group}} &middot; <span class="ach-tier">{{.Tier}}</span></span></span>
+                <span class="ach-latest__when">{{day .EarnedAt}}<span>{{ago .EarnedAt}}</span></span>
+            </li>
+            {{end}}
+        </ul>
+    </aside>
+    {{end}}
+</div>
 {{end}}
 
-<div class="panelV2" style="background:var(--bg-elevated); border:1px solid var(--border);">
-  <div class="panel__header py-2 fw-semibold">Everything you can earn</div>
-  <div class="panel__body py-2">
-    {{.Catalogue}}
-  </div>
+{{if .SignedIn}}
+<form method="POST" action="/p/achievements/visibility" class="ach-board__privacy">
+    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+    <label class="ach-board__privacy-row">
+        <input class="form-check-input" type="checkbox" name="hidden" value="1" {{if .Hidden}}checked{{end}}>
+        <span>
+            <strong>Hide my achievements from other members</strong>
+            <span class="ach-board__privacy-help">Your badges show on your profile to anyone who visits it. Tick this to keep them to yourself; you will still see them here and on your own profile.</span>
+        </span>
+    </label>
+    <button type="submit" class="button button--sm button--outlined">Save</button>
+</form>
+{{end}}
+
 </div>
+{{end}}
+
+{{/* One full card, for a category tab. */}}
+{{define "ach-card"}}
+<div class="ach-card ach-card--{{.Tier}}{{if .Earned}} is-earned{{else}} is-locked{{end}}">
+    <span class="ach-card__medal" aria-hidden="true">{{template "ach-medal" .}}</span>
+    <span class="ach-card__tier ach-tier">{{.Tier}}</span>
+    <strong class="ach-card__name">{{.Name}}</strong>
+    {{if .Description}}<span class="ach-card__how">{{.Description}}</span>{{end}}
+    <span class="ach-card__status">
+        {{if .Earned}}
+            <span class="ach-card__earned">{{if .Pending}}Earned &middot; reward on its way{{else}}Earned {{day .EarnedAt}}{{end}}</span>
+        {{else if .HasProgress}}
+            <span class="ach-bar"><span style="width:{{.Percent}}%"></span></span>
+            <span class="ach-card__count">{{.Progress}} of {{.Threshold}}{{with .Units}} {{.}}{{end}}</span>
+        {{else}}
+            <span class="ach-card__count">Earned in one go</span>
+        {{end}}
+    </span>
+    {{if .Pays}}<span class="ach-card__pays">Comes with a reward</span>{{end}}
+</div>
+{{end}}
+
+{{/* A badge: the operator's image or sprite icon, or a hexagon with a star,
+     in the tier colour (from the nearest .ach-card--<tier>). */}}
+{{define "ach-medal"}}
+{{if .ImagePath}}<img class="ach-hex" src="{{.ImagePath}}" alt="">
+{{else}}<svg class="ach-hex" viewBox="0 0 48 48" aria-hidden="true">
+    <polygon class="ach-hex__shape" points="24,3 42,13.5 42,34.5 24,45 6,34.5 6,13.5"/>
+    {{if .Icon}}<use href="#{{.Icon}}" x="14" y="14" width="20" height="20"/>
+    {{else}}<path class="ach-hex__mark" d="M24 13.5l3 6.1 6.7 1-4.9 4.7 1.2 6.6L24 28.8l-6 3.1 1.2-6.6-4.9-4.7 6.7-1z"/>{{end}}
+</svg>{{end}}
+{{end}}
+
+{{/* A secret not yet earned. */}}
+{{define "ach-secret"}}
+<svg class="ach-hex" viewBox="0 0 48 48" aria-hidden="true">
+    <polygon class="ach-hex__shape" points="24,3 42,13.5 42,34.5 24,45 6,34.5 6,13.5"/>
+    <text x="24" y="31" text-anchor="middle" class="ach-hex__q">?</text>
+</svg>
 {{end}}

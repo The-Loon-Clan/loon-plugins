@@ -3,9 +3,10 @@ package rewards
 import (
 	"context"
 	"fmt"
-
-	"github.com/the-loon-clan/loon/core"
 	"strings"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
+	"github.com/the-loon-clan/loon/core"
 )
 
 // The catalogue of things an admin can pick from a dropdown.
@@ -147,6 +148,20 @@ func (p *Plugin) Catalogue(ctx context.Context) (SourceCatalog, error) {
 		return nil, nil
 	}
 	return p.admin.ListSources(ctx)
+}
+
+// sourceLabels is the catalogue as pluginapi.SourceLabel, for the
+// rewards.sources.labels capability. Live, like Catalogue.
+func (p *Plugin) sourceLabels(ctx context.Context) ([]pluginapi.SourceLabel, error) {
+	cat, err := p.Catalogue(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]pluginapi.SourceLabel, 0, len(cat))
+	for _, d := range cat {
+		out = append(out, pluginapi.SourceLabel{Key: d.Key, Label: d.Label, Group: d.Group, Unit: d.Unit, Units: d.Units})
+	}
+	return out, nil
 }
 
 // Source looks one up by key.

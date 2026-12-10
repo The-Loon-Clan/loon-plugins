@@ -275,19 +275,19 @@ func TestMemberPageShowsYourCardTheControlAndTheCatalogue(t *testing.T) {
 	earn(t, m, 5)
 
 	page := renderPage(t, p)
-	// Your own card, from the same fragment the profile renders.
-	if !strings.Contains(page, "First Upload") {
-		t.Error("the page does not show the member their own achievements")
+	// Your own badge, as an earned card on the board.
+	if !strings.Contains(page, "First Upload") || !strings.Contains(page, "is-earned") {
+		t.Error("the page does not show the member their own achievements as earned")
 	}
-	// The catalogue of what anyone can earn — the answer to "how do I get one".
-	if !strings.Contains(page, "How to earn it") {
-		t.Error("the page does not list what can be earned")
+	// The summary a member reads first.
+	if !strings.Contains(page, "<strong>1</strong> <span>of 1 unlocked</span>") {
+		t.Error("the page does not say how many of the badges the member holds")
 	}
 	// The control, unticked, posting where the host mounts the action.
 	if !strings.Contains(page, `action="/p/achievements/visibility"`) {
 		t.Error("the visibility form is missing")
 	}
-	if strings.Contains(page, `id="ach-hidden"`) && strings.Contains(page, "checked") {
+	if strings.Contains(page, `value="1" checked`) {
 		t.Error("the box is ticked for a member who never opted out")
 	}
 
@@ -295,13 +295,13 @@ func TestMemberPageShowsYourCardTheControlAndTheCatalogue(t *testing.T) {
 	if err := m.SetProfileHidden(context.Background(), 5, true); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(renderPage(t, p), "checked") {
+	if !strings.Contains(renderPage(t, p), `value="1" checked`) {
 		t.Error("the checkbox does not reflect a stored opt-out")
 	}
 }
 
-// A member who has earned nothing gets a sentence, not an empty card — and the
-// catalogue, which is the useful half for them.
+// A member who has earned nothing sees where they stand (0 of N) and every
+// badge as a locked card with its target — the useful half for them.
 func TestMemberPageWithNothingEarned(t *testing.T) {
 	p, m := pageFixture(t, 5)
 	m.SeedAchievement(AchievementDef{
@@ -309,8 +309,8 @@ func TestMemberPageWithNothingEarned(t *testing.T) {
 	})
 
 	page := renderPage(t, p)
-	if !strings.Contains(page, "not earned any achievements yet") {
-		t.Error("the page says nothing to a member with no badges")
+	if !strings.Contains(page, "<strong>0</strong> <span>of 1 unlocked</span>") || !strings.Contains(page, "is-locked") {
+		t.Error("the page does not tell a member with no badges where they stand")
 	}
 	if !strings.Contains(page, "First Upload") {
 		t.Error("the catalogue is missing, which is the only half that member can use")

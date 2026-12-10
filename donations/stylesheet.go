@@ -215,6 +215,10 @@ const donationsCSS = `/* from admin_donate.html */
         .perk-perm       .perk-icon { background: rgba(167,139,250,0.18); color: #c0a4ff; }
         .perk-points     .perk-icon { background: rgba(251,191,36,0.18); color: #fbbf24; }
         .perk-extra      .perk-icon { background: rgba(167,139,250,0.18); color: #c0a4ff; }
+        /* The live one, set apart: a warmer card, and its line in full colour. */
+        .perk-fuzzy { border-color: rgba(236,72,153,0.35); background: linear-gradient(90deg, rgba(236,72,153,0.08), transparent 70%), var(--bg-surface); }
+        .perk-fuzzy      .perk-icon { background: rgba(236,72,153,0.15); color: #ff8bdc; }
+        .perk-fuzzy .perk-desc { color: var(--text-primary); font-size: 0.78rem; }
 
         .perks-note {
             background: rgba(91,138,245,0.10); border: 1px solid rgba(91,138,245,0.25);
