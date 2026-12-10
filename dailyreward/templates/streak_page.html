@@ -1,0 +1,87 @@
+{{/* The streak calendar (GET /p/streak). A fragment: the host draws the
+     chrome and the page's <h1>; this opens its own container (FRAGMENTS.md).
+
+     One month at a time. A kept day is filled in: a claim in the accent
+     colour, a card-filled day in gold. A missed day inside the fill window is
+     a button that spends one attendance card on it, or a link to the store
+     when the member holds none. The fill posts to the host's site-page action
+     convention, POST /p/streak/fill. */}}
+{{define "streak_page.html"}}
+<div class="container mt-4 page streak">
+
+{{if eq .Msg "filled"}}<div class="notice notice--success mb-3"><span>Day filled. Your streak has been recounted around it.</span></div>{{end}}
+{{if .Err}}<div class="notice notice--danger mb-3"><span>
+    {{if eq .Err "nocards"}}You have no attendance cards. Get some in the store, then pick the day again.
+    {{else if eq .Err "kept"}}That day is already kept.
+    {{else if eq .Err "notpast"}}Only a day that has passed can be filled. Today is claimed on the home page.
+    {{else if eq .Err "tooold"}}That day is too far back to fill.
+    {{else if eq .Err "beforestart"}}That day is before your streak history begins.
+    {{else if eq .Err "baddate"}}That is not a day on the calendar.
+    {{else}}That did not work. Your card was not spent.{{end}}
+</span></div>{{end}}
+
+<section class="streak-stats">
+    <div class="streak-stat">
+        <span class="streak-stat__label">Current streak</span>
+        <strong class="streak-stat__value">{{if .Live}}{{.Streak}}{{else}}0{{end}}</strong>
+        <span class="streak-stat__note">{{if .Live}}days in a row{{else if .Streak}}lapsed at {{.Streak}}{{else}}not started{{end}}</span>
+    </div>
+    <div class="streak-stat">
+        <span class="streak-stat__label">Best</span>
+        <strong class="streak-stat__value">{{.Best}}</strong>
+        <span class="streak-stat__note">days</span>
+    </div>
+    <div class="streak-stat">
+        <span class="streak-stat__label">Claims</span>
+        <strong class="streak-stat__value">{{.Claims}}</strong>
+        <span class="streak-stat__note">all time</span>
+    </div>
+    <div class="streak-stat streak-stat--cards">
+        <span class="streak-stat__label">Attendance cards</span>
+        <strong class="streak-stat__value">{{.Cards}}</strong>
+        <a class="streak-stat__note" href="{{.StoreHref}}">Get cards in the store</a>
+    </div>
+</section>
+
+<section class="panelV2 streak-cal">
+    <header class="panel__header streak-cal__head">
+        {{if .PrevHref}}<a class="streak-cal__nav" href="{{.PrevHref}}" aria-label="Previous month">&lsaquo;</a>{{else}}<span class="streak-cal__nav is-off" aria-hidden="true">&lsaquo;</span>{{end}}
+        <h2 class="panel__heading">{{.Month}}</h2>
+        {{if .NextHref}}<a class="streak-cal__nav" href="{{.NextHref}}" aria-label="Next month">&rsaquo;</a>{{else}}<span class="streak-cal__nav is-off" aria-hidden="true">&rsaquo;</span>{{end}}
+        <span class="streak-cal__kept">{{.KeptMonth}} kept</span>
+    </header>
+    <div class="panel__body">
+        <div class="streak-grid" role="grid" aria-label="{{.Month}}">
+            {{range .Weekdays}}<div class="streak-grid__wd" role="columnheader">{{.}}</div>{{end}}
+            {{range .Weeks}}{{range .}}
+            {{if eq .State "pad"}}<div class="streak-day is-pad" aria-hidden="true"></div>
+            {{else if eq .State "claim"}}<div class="streak-day is-claim{{if .Today}} is-today{{end}}" title="{{.Date}}: claimed"><span class="streak-day__n">{{.Day}}</span><span class="streak-day__tag">Claimed</span></div>
+            {{else if eq .State "card"}}<div class="streak-day is-card" title="{{.Date}}: filled with a card"><span class="streak-day__n">{{.Day}}</span><span class="streak-day__tag">Card</span></div>
+            {{else if eq .State "today"}}<a class="streak-day is-open is-today" href="/" title="Claim today on the home page"><span class="streak-day__n">{{.Day}}</span><span class="streak-day__tag">Claim</span></a>
+            {{else if eq .State "fill"}}{{if gt $.Cards 0}}<form method="POST" action="/p/streak/fill" class="streak-day__form">
+                <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                <input type="hidden" name="day" value="{{.Date}}">
+                <button type="submit" class="streak-day is-fill" title="Use one card on {{.Date}}"><span class="streak-day__n">{{.Day}}</span><span class="streak-day__tag">Use card</span></button>
+            </form>{{else}}<a class="streak-day is-fill" href="{{$.StoreHref}}" title="Missed. An attendance card can fill it."><span class="streak-day__n">{{.Day}}</span><span class="streak-day__tag">Missed</span></a>{{end}}
+            {{else if eq .State "missed"}}<div class="streak-day is-missed" title="{{.Date}}: missed"><span class="streak-day__n">{{.Day}}</span></div>
+            {{else}}<div class="streak-day is-{{.State}}"><span class="streak-day__n">{{.Day}}</span></div>
+            {{end}}
+            {{end}}{{end}}
+        </div>
+        <ul class="streak-legend">
+            <li><span class="streak-swatch is-claim"></span>Claimed</li>
+            <li><span class="streak-swatch is-card"></span>Filled with a card</li>
+            <li><span class="streak-swatch is-fill"></span>Missed, can be filled</li>
+            <li><span class="streak-swatch is-missed"></span>Missed</li>
+        </ul>
+    </div>
+</section>
+
+<p class="streak-help">
+    An attendance card fills one missed day, up to {{.Window}} days back and never before your first claim.
+    Filling a day joins the run on either side of it, so a filled gap counts towards your streak.
+    {{if .MaxCards}}You can hold up to {{.MaxCards}} cards at a time.{{end}}
+</p>
+
+</div>
+{{end}}

@@ -1,0 +1,15 @@
+{{/* Admin -> Settings -> Achievements: which series the home-page milestone
+     track follows. */}}
+{{define "achievement_track_settings.html"}}
+{{if .Msg}}<div class="notice notice--success"><span>Saved.</span></div>{{end}}
+<form method="post" action="/admin/settings/achievements/save">
+    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+    <label class="form__label" for="ach-track-metric">Home-page milestone track
+        <select id="ach-track-metric" name="track_metric" class="form__input">
+            {{range .Options}}<option value="{{.Value}}"{{if eq .Value $.Current}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+    </label>
+    <p class="text-muted small">The track draws every enabled, visible badge measured on this metric, in threshold order. With none, the card does not show.</p>
+    <button type="submit" class="button button--primary button--sm">Save</button>
+</form>
+{{end}}

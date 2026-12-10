@@ -19,7 +19,7 @@ package achievements
 const achievementsCSS = `/* from achievements_admin.html */
         .stack { display: flex; flex-direction: column; gap: 1rem; }
 
-.ach-board { --ach-surface: var(--bg-surface, #141a23); --ach-raised: var(--bg-elevated, #1b2230);
+.ach-board, .ach-track-card { --ach-surface: var(--bg-surface, #141a23); --ach-raised: var(--bg-elevated, #1b2230);
              --ach-line: var(--border, #2a3342); --ach-muted: var(--text-muted, #8b96a8);
              --ach-text: var(--text-primary, #e6ebf2); --ach-accent: var(--primary, #4da3ff); --ach-tone: #a3acb9; }
 .ach-card--common    { --ach-tone: #a3acb9; }
@@ -121,6 +121,22 @@ const achievementsCSS = `/* from achievements_admin.html */
 .ach-board__privacy-row { display: flex; gap: .7rem; align-items: flex-start; margin: 0; cursor: pointer; flex: 1 1 24rem; }
 .ach-board__privacy-row .form-check-input { margin-top: .2rem; flex: none; }
 .ach-board__privacy-help { display: block; margin-top: .15rem; font-size: var(--fs-xs, .85rem); color: var(--ach-muted); }
+
+/* ---- the home-page milestone track (track.go) ----------------------- */
+.ach-track__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.ach-track__now { color: var(--ach-muted); }
+.ach-track__now strong { color: var(--ach-text); font-size: var(--fs-lg, 1.1rem); }
+.ach-track { display: flex; align-items: center; margin: 1rem 0 1.6rem; padding: 0 .4rem 0 0; list-style: none; }
+.ach-track__seg { display: flex; align-items: center; flex: 1 1 0; min-width: 3rem; }
+.ach-track__bar { flex: 1 1 auto; height: 6px; margin: 0 -2px; border-radius: 999px; background: var(--ach-raised); overflow: hidden; }
+.ach-track__bar > span { display: block; height: 100%; background: var(--ach-accent); }
+.ach-track__stop { position: relative; flex: none; width: 2.4rem; height: 2.4rem; z-index: 1; }
+.ach-track__medal { display: block; width: 100%; height: 100%; }
+.ach-track__n { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: .2rem;
+                font-size: var(--fs-xs, .85rem); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ach-muted); }
+.ach-track__seg.is-earned .ach-track__n { color: var(--ach-tone); }
+.ach-track__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem;
+                   font-size: var(--fs-sm, .9rem); color: var(--ach-muted); }
 
 @media (max-width: 900px) {
     .ach-top { grid-template-columns: minmax(0, 1fr); }

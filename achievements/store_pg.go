@@ -463,3 +463,21 @@ func (s *PGStore) UpdateAchievement(ctx context.Context, id int64, a NewAchievem
 		a.Trigger, a.Icon, a.ImagePath, a.TitleSlug, a.DescriptionSlug, a.Ordinal, a.Hidden)
 	return err
 }
+
+// Setting reads one operator knob; "" when unset.
+func (s *PGStore) Setting(ctx context.Context, key string) (string, error) {
+	var v string
+	err := s.get(ctx, &v, `SELECT value FROM settings WHERE key = $1`, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
+}
+
+// SaveSetting writes one operator knob.
+func (s *PGStore) SaveSetting(ctx context.Context, key, value string) error {
+	_, err := s.exec(ctx, `
+		INSERT INTO settings (key, value) VALUES ($1, $2)
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, key, value)
+	return err
+}

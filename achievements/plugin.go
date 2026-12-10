@@ -49,8 +49,10 @@ type Plugin struct {
 	// serve from the memory store, and the actions refuse politely without
 	// one rather than 500ing.
 	admin *PGStore
-	job   core.Job
-	tmpl  *template.Template
+	// settings holds the operator's knobs (track.go).
+	settings settingStore
+	job      core.Job
+	tmpl     *template.Template
 
 	// Achievement metric counters the host published, by metric name.
 	// Snapshotted at Provision because the registry is written during boot
@@ -105,7 +107,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 	// The SchemaDB itself, NOT .DB(): unwrapping loses the search_path
 	// scoping every unqualified table name in this plugin depends on.
 	pg := NewPGStore(c.Storage.SchemaDB("achievements"))
-	p.store, p.admin = pg, pg
+	p.store, p.admin, p.settings = pg, pg, pg
 
 	// The callback convention this plugin documents. Registered so the
 	// extension directory can list it; read by a test — see docExtensions.
@@ -246,6 +248,10 @@ func (p *Plugin) Provision(c *core.Core) error {
 	// visibility setting can live, since loon has no user-settings slot and
 	// the host mounts actions for site pages but not for profile widgets.
 	if err := p.registerMemberPage(c); err != nil {
+		return err
+	}
+	// The home-page milestone track and the setting that picks its series.
+	if err := p.registerTrack(c); err != nil {
 		return err
 	}
 	return p.registerViews(c)

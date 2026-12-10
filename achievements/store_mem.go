@@ -47,6 +47,7 @@ type MemStore struct {
 	// difference between "chose to be shown" and "never chose", which is the
 	// whole shape of the table.
 	profileHidden map[int64]bool
+	settings      map[string]string
 	nextID        int64
 
 	Now time.Time
@@ -59,6 +60,7 @@ func NewMemStore() *MemStore {
 		achDefs:       map[int64]AchievementDef{},
 		achProgress:   map[memAchKey]*memProgress{},
 		profileHidden: map[int64]bool{},
+		settings:      map[string]string{},
 		Now:           time.Now(),
 	}
 }
@@ -387,4 +389,19 @@ func (m *MemStore) Achievements(ctx context.Context, userID int64) ([]Achievemen
 		out = append(out, a)
 	}
 	return out, nil
+}
+
+// Setting reads one operator knob; "" when unset.
+func (m *MemStore) Setting(_ context.Context, key string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.settings[key], nil
+}
+
+// SaveSetting writes one operator knob.
+func (m *MemStore) SaveSetting(_ context.Context, key, value string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.settings[key] = value
+	return nil
 }

@@ -1,6 +1,6 @@
 <div class="panelV2" data-dailyreward>
   <div class="panel__body">
-    <h2 class="card-title mb-1 fs-2xl">Daily reward</h2>
+    <h2 class="card-title mb-1 fs-2xl"><a href="/p/streak" class="text-reset text-decoration-none">Daily reward</a></h2>
     {{if .Claimed}}
       <p class="text-muted small mb-2" data-dr-message>Claimed today &mdash; come back tomorrow to keep your streak.</p>
     {{else}}
@@ -10,6 +10,7 @@
       <span>Streak <strong data-dr-streak>{{.Streak}}</strong></span>
       <span>Best <strong data-dr-longest>{{.Longest}}</strong></span>
       <span>Claims <strong data-dr-total>{{.Total}}</strong></span>
+      <a href="/p/streak" class="ms-auto">Calendar</a>
     </div>
     {{if not .Claimed}}
     <form method="post" action="/plugin/dailyreward/claim" data-dr-form>

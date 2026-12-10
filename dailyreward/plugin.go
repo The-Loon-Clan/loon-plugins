@@ -52,6 +52,7 @@ type captchaCap interface {
 type Plugin struct {
 	core    *core.Core
 	st      Store
+	cal     calendarStore
 	captcha captchaCap // nil when the host registered none — claim runs ungated
 	tmpl    *template.Template
 }
@@ -59,7 +60,7 @@ type Plugin struct {
 func (p *Plugin) Metadata() core.Metadata {
 	return core.Metadata{
 		Name:        "dailyreward",
-		Version:     "0.1.0",
+		Version:     "0.2.0",
 		Description: "Daily-login reward: claim once a day (behind a captcha) for points + a streak.",
 		Migrations:  migrations,
 		Processes:   []string{"web"},
@@ -69,7 +70,8 @@ func (p *Plugin) Metadata() core.Metadata {
 
 func (p *Plugin) Provision(c *core.Core) error {
 	p.core = c
-	p.st = NewPGStore(c.Storage.SchemaDB("dailyreward"))
+	pg := NewPGStore(c.Storage.SchemaDB("dailyreward"))
+	p.st, p.cal = pg, pg
 
 	// A host that registered a captcha and had it silently dropped would serve
 	// an UNGATED points-granting POST, with no error anywhere to say so. That
@@ -116,6 +118,12 @@ func (p *Plugin) Provision(c *core.Core) error {
 	// plugin knowing they exist. A duplicate declaration is a wiring bug worth
 	// failing Provision for, not a warning.
 	if err := declareEvents(c); err != nil {
+		return err
+	}
+
+	// The streak calendar, its fill action, the operator's knobs and the
+	// attendance card the store sells (calendar.go, carditem.go).
+	if err := p.registerCalendar(c); err != nil {
 		return err
 	}
 

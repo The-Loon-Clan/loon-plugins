@@ -1,0 +1,18 @@
+{{/* Admin -> Settings -> Daily reward. */}}
+{{define "streak_settings.html"}}
+{{if .Msg}}<div class="notice notice--success"><span>Saved.</span></div>{{end}}
+<form method="post" action="/admin/settings/dailyreward/save">
+    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+    <h3 class="h5">Attendance cards</h3>
+    <div style="display:flex;gap:0.75rem;flex-wrap:wrap">
+        <label class="form__label" for="dr-window">Fill window (days back)
+            <input id="dr-window" name="fill_window_days" class="form__input" inputmode="numeric" value="{{.FillWindow}}" size="5">
+        </label>
+        <label class="form__label" for="dr-max">Most cards one member may hold (0 = no limit)
+            <input id="dr-max" name="max_cards" class="form__input" inputmode="numeric" value="{{.MaxCards}}" size="5">
+        </label>
+    </div>
+    <p class="text-muted small">A card fills one missed day on the member's streak calendar. Cards are sold in the store as the "Attendance card" item type; the reward ref is the pack size.</p>
+    <button type="submit" class="button button--primary button--sm">Save</button>
+</form>
+{{end}}

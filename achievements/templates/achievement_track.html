@@ -1,0 +1,30 @@
+{{/* The home-page milestone track (track.go): one badge series as a line,
+     a stop at each badge, filled as far as the member has come. Segments
+     grow left to right, like the ladder they draw. */}}
+{{define "achievement_track.html"}}
+<div class="panelV2 ach-track-card">
+  <div class="panel__body">
+    <div class="ach-track__head">
+      <h2 class="card-title mb-0 fs-lg">{{.Label}}</h2>
+      <span class="ach-track__now"><strong>{{.Progress}}</strong>{{with .Units}} {{.}}{{end}}</span>
+    </div>
+    <ol class="ach-track" aria-label="{{.Label}} milestones">
+      {{range .Steps}}
+      <li class="ach-track__seg ach-card--{{.Tier}}{{if .Earned}} is-earned{{else}} is-locked{{end}}" style="flex-grow:{{.Grow}}">
+        <span class="ach-track__bar" aria-hidden="true"><span style="width:{{.Fill}}%"></span></span>
+        <span class="ach-track__stop" title="{{.Name}}: {{.Threshold}}">
+          <span class="ach-track__medal">{{template "ach-medal" .}}</span>
+          <span class="ach-track__n">{{.Threshold}}</span>
+          <span class="visually-hidden">{{.Name}}, {{if .Earned}}earned{{else}}not yet{{end}}</span>
+        </span>
+      </li>
+      {{end}}
+    </ol>
+    <div class="ach-track__foot">
+      {{with .Next}}<span>Next: <strong>{{.Name}}</strong> at {{.Threshold}} &middot; {{$.Remaining}}{{with $.Units}} {{.}}{{end}} to go</span>
+      {{else}}<span>Every milestone reached.</span>{{end}}
+      <a href="{{.Href}}">Achievements</a>
+    </div>
+  </div>
+</div>
+{{end}}
