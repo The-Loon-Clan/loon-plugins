@@ -75,6 +75,10 @@ Owns three tables in its own `tracker` schema (migration `001_init.sql`):
   swarm. Consequence worth knowing: a member's client reports ONE uploaded total
   per session, so on an imported torrent their figures include what they sent
   to public peers too.
+  **Torrents are kept forever.** There is deliberately no delete path: not in
+  the store, not on the admin page, not when the host hides or removes the
+  release a torrent came from (`nzb_id` is a plain id, not a foreign key). The
+  `ON DELETE CASCADE`s from `torrents` only matter if a row is removed by hand.
 - `passkeys` — one per member, `UNIQUE` across members because an announce carries
   nothing else to say who it is from. `rotated_at` is stamped only when the key
   actually changes.
