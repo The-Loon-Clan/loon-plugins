@@ -49,9 +49,8 @@ var pageTmpl = template.Must(template.New("store").Funcs(template.FuncMap{
 		}
 		return t.Add(-time.Nanosecond).Format("2006-01-02")
 	},
-	"rarities": func() []Rarity { return Rarities },
-	// lower is the rarity's CSS modifier: "SSR" is shop-card--ssr.
-	"lower": strings.ToLower,
+	"rarities":    func() []Rarity { return Rarities },
+	"rarityLabel": rarityLabel,
 }).ParseFS(pageFS, "templates/*.html"))
 
 // page renders one fragment and hands it to the host for chrome.

@@ -415,7 +415,7 @@ func TestShopFieldsRoundTrip(t *testing.T) {
 
 	end := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
 	it := &Item{Name: "Frost", PointsCost: 10000, RewardType: "rank", RewardRef: "2", Stock: 16,
-		Active: true, Flavour: "both", Rarity: "SR", Featured: true, AvailableUntil: &end}
+		Active: true, Flavour: "both", Rarity: "rare", Featured: true, AvailableUntil: &end}
 	if err := s.CreateItem(ctx, it); err != nil {
 		t.Fatal(err)
 	}
@@ -423,7 +423,7 @@ func TestShopFieldsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Rarity != "SR" || !got.Featured || got.AvailableUntil == nil || !got.AvailableUntil.Equal(end) {
+	if got.Rarity != "rare" || !got.Featured || got.AvailableUntil == nil || !got.AvailableUntil.Equal(end) {
 		t.Fatalf("round trip = %q %v %v", got.Rarity, got.Featured, got.AvailableUntil)
 	}
 	got.Rarity, got.Featured, got.AvailableUntil = "", false, nil
@@ -432,5 +432,43 @@ func TestShopFieldsRoundTrip(t *testing.T) {
 	}
 	if got, _ = s.GetItem(ctx, it.ID); got.Rarity != "" || got.Featured || got.AvailableUntil != nil {
 		t.Errorf("update did not clear the shop fields: %q %v %v", got.Rarity, got.Featured, got.AvailableUntil)
+	}
+}
+
+// TestOldRarityKeysMapToTheFourWords: migration 005 moves items stocked under
+// 004's gacha ladder onto common/rare/legendary/mythic, and a re-run is a no-op.
+func TestOldRarityKeysMapToTheFourWords(t *testing.T) {
+	db := testStoreDB(t)
+	applyStoreSchema(t, db)
+	ctx := context.Background()
+	want := map[string]string{"N": "common", "R": "common", "SR": "rare", "SSR": "legendary",
+		"UR": "mythic", "LR": "mythic", "EX": "mythic", "": "", "rare": "rare"}
+	ids := map[string]int{}
+	for old := range want {
+		var id int
+		if err := db.QueryRowContext(ctx, `INSERT INTO store.items (name, points_cost, reward_type, rarity)
+			VALUES ($1, 1, 'rank', $1) RETURNING id`, old).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		ids[old] = id
+	}
+	body, err := storeMigrations.ReadFile("migrations/005_rarity_words.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for run := 0; run < 2; run++ {
+		// sqllint:allow migration body is an embedded .sql file, not user input
+		if _, err := db.ExecContext(ctx, "SET search_path = store, public;\n"+string(body)+"\nSET search_path = public;"); err != nil {
+			t.Fatalf("run %d: %v", run, err)
+		}
+	}
+	for old, id := range ids {
+		var got string
+		if err := db.QueryRowContext(ctx, `SELECT rarity FROM store.items WHERE id = $1`, id).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want[old] {
+			t.Errorf("%q became %q, want %q", old, got, want[old])
+		}
 	}
 }

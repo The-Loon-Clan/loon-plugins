@@ -51,9 +51,9 @@ func shopData(items []*Item, open, balance int,
 func TestStorePageRenders(t *testing.T) {
 	got := render(t, "store.html", shopData([]*Item{
 		{ID: 1, Name: "Shiny Badge", Description: "it shines", PointsCost: 500,
-			RewardType: "rank", Active: true, Stock: -1, Rarity: "SSR"},
+			RewardType: "rank", Active: true, Stock: -1, Rarity: "legendary"},
 	}, 1, 1200, nil, nil))
-	for _, want := range []string{"Shiny Badge", "500 pts", "test-csrf", "shop-card--ssr", "Ranks"} {
+	for _, want := range []string{"Shiny Badge", "500 pts", "test-csrf", "shop-card--legendary", "Legendary", "Ranks"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("store page missing %q", want)
 		}

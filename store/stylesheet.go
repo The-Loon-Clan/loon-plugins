@@ -87,24 +87,27 @@ const storeCSS = `
 .shop-art { max-width: 100%; }
 .shop-art--icon { width: 3rem; height: 3rem; color: var(--shop-tone); opacity: .9; }
 .shop-art--avatar .avatar { width: 76px; height: 76px; font-size: var(--fs-2xl, 1.6rem); }
-.shop-art--name .fx-preview { font-size: var(--fs-xl, 1.3rem); display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Big enough that a Legendary or Mythic name shows its motes on the card. */
+.shop-art--name .fx-preview { font-size: 1.65rem; display: block; max-width: 100%; white-space: nowrap;
+    /* Clipped for a long name, so the padding is the room the motes, flakes
+       and petals fly in: the weather effects reach ~.7em above the letters. */
+    overflow: hidden; text-overflow: ellipsis; padding: .8em .45em .55em; }
 .shop-art--ground { width: 100%; }
 .shop-art--ground .fx-ground { padding: 1.4rem .75rem; text-align: center; }
 
 /* ---- rarity ------------------------------------------------------------ */
-.shop-rarity { font-weight: 800; font-style: italic; letter-spacing: .02em; color: var(--shop-tone); }
-.shop-card--n,   .shop-rarity--n   { --shop-tone: #a3acb9; }
-.shop-card--r,   .shop-rarity--r   { --shop-tone: #e08a4f; }
-.shop-card--sr,  .shop-rarity--sr  { --shop-tone: #a9c1df; }
-.shop-card--ssr, .shop-rarity--ssr { --shop-tone: #f2c14e; }
-.shop-card--ur,  .shop-rarity--ur  { --shop-tone: #b98cff; }
-.shop-card--lr,  .shop-rarity--lr  { --shop-tone: #ff8f6b; }
-.shop-card--ex,  .shop-rarity--ex  { --shop-tone: #7fe3ff; }
-/* The top two tiers are painted rather than coloured: a gradient word is what
-   makes them read as above the ladder rather than as one more hue on it. */
-.shop-rarity--lr { background: linear-gradient(90deg, #ff6b9a, #ffb347, #ffe066); }
-.shop-rarity--ex { background: linear-gradient(90deg, #7fe3ff, #b98cff, #ff8fd8); }
-.shop-rarity--lr, .shop-rarity--ex { -webkit-background-clip: text; background-clip: text; color: transparent; }
+.shop-rarity { font-size: var(--fs-2xs, .75rem); font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+               color: var(--shop-tone); }
+.shop-card--common,    .shop-rarity--common    { --shop-tone: #a3acb9; }
+.shop-card--rare,      .shop-rarity--rare      { --shop-tone: #5aa9ff; }
+.shop-card--legendary, .shop-rarity--legendary { --shop-tone: #f5b942; }
+.shop-card--mythic,    .shop-rarity--mythic    { --shop-tone: #d68cff; }
+/* Mythic is painted rather than coloured: a gradient word is what makes the
+   top tier read as above the ladder rather than as one more hue on it. */
+.shop-rarity--mythic { background: linear-gradient(90deg, #ff7eb6, #d68cff, #7fd8ff); -webkit-background-clip: text;
+                       background-clip: text; color: transparent; }
+.shop-card--legendary .shop-card__art, .shop-card--mythic .shop-card__art { border-bottom-width: 4px; }
+.shop-card--mythic { border-color: color-mix(in srgb, #d68cff 35%, var(--shop-line)); }
 
 /* ---- the buy panel ----------------------------------------------------- */
 .shop-panel { position: fixed; inset: 0; z-index: 1050; display: grid; place-items: center; padding: 1rem; }

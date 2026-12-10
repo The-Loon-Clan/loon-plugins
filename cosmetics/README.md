@@ -10,7 +10,7 @@ reward anybody else can see. That is the whole appeal, and why every tracker
 with a shop sells one.
 
 **Deliberately absent:** uploaded images. Nothing here lets a member supply a
-file or a URL — the sixteen effects are a fixed list and cannot be made to say
+file or a URL — the twenty-seven effects are a fixed list and cannot be made to say
 or show anything. The one exception is the custom title, which is text somebody
 typed, and it is the only part with a staff queue.
 
@@ -73,6 +73,15 @@ backgrounds drawn behind a card, text effects under Name styles drawn on the
 viewer's own name — and the title right under Profile. Both types answer
 `StoreItemOwnership`, so the shop marks what a member owns and will not sell a
 permanent one twice.
+
+**The animated frames need a wrapper.** Orbit, Sakura, Frost, Leaf, Rainbow
+and Celestial draw their rings, petals, flakes and motes on pseudo-elements,
+which an `<img>` cannot generate and a clipping `.avatar` hides. A host should
+put the avatar-slot class on a wrapper round the picture (the reference host's
+`.fx-frame-host`); every frame's ring is still a box-shadow on the class
+itself, so a host that puts it on the bare picture keeps the ring and loses
+only the motion. Both templates here (the shop card, the appearance page)
+render the wrapper.
 
 A first purchase is put on **in the effect's own slot**. It used to try the
 name slot for everything, so a bought frame was refused there as not fitting

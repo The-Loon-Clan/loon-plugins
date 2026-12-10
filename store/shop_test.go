@@ -162,10 +162,10 @@ func TestShopEndsOwnsAndHides(t *testing.T) {
 
 func TestShopSortsBreakTiesOnTheShopsOwnOrder(t *testing.T) {
 	items := []*Item{
-		{ID: 1, PointsCost: 500, Rarity: "R", RewardType: "rank", Stock: -1, CreatedAt: t0},
-		{ID: 2, PointsCost: 100, Rarity: "SSR", RewardType: "rank", Stock: -1, CreatedAt: t0.Add(time.Hour)},
+		{ID: 1, PointsCost: 500, Rarity: "rare", RewardType: "rank", Stock: -1, CreatedAt: t0},
+		{ID: 2, PointsCost: 100, Rarity: "mythic", RewardType: "rank", Stock: -1, CreatedAt: t0.Add(time.Hour)},
 		{ID: 3, PointsCost: 500, Rarity: "", RewardType: "rank", Stock: -1, CreatedAt: t0},
-		{ID: 4, PointsCost: 900, Rarity: "SSR", RewardType: "rank", Stock: -1, CreatedAt: t0.Add(-time.Hour)},
+		{ID: 4, PointsCost: 900, Rarity: "mythic", RewardType: "rank", Stock: -1, CreatedAt: t0.Add(-time.Hour)},
 	}
 	for key, want := range map[string][]int{
 		"":           {1, 2, 3, 4},
@@ -291,13 +291,13 @@ func TestPurchaseExtendsATimedItemAlreadyOwned(t *testing.T) {
 func TestItemFromFormSellsThroughTheNamedDay(t *testing.T) {
 	c := testContext(http.MethodPost, "/admin/store/create", url.Values{
 		"name": {"Frost"}, "points_cost": {"10000"}, "reward_type": {"rank"}, "reward_ref": {"2"},
-		"rarity": {"SR"}, "featured": {"on"}, "available_until": {"2027-01-01"},
+		"rarity": {"rare"}, "featured": {"on"}, "available_until": {"2027-01-01"},
 	})
 	it, err := itemFromForm(c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if it.Rarity != "SR" || !it.Featured {
+	if it.Rarity != "rare" || !it.Featured {
 		t.Errorf("rarity/featured = %q/%v", it.Rarity, it.Featured)
 	}
 	if want := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC); it.AvailableUntil == nil || !it.AvailableUntil.Equal(want) {
@@ -319,9 +319,9 @@ func TestValidItemRefusesAnUnknownRarity(t *testing.T) {
 	if err := validItem(it); err == nil {
 		t.Error("an unknown rarity was accepted — it would render as an unstyled word")
 	}
-	it.Rarity = "UR"
+	it.Rarity = "mythic"
 	if err := validItem(it); err != nil {
-		t.Errorf("UR refused: %v", err)
+		t.Errorf("mythic refused: %v", err)
 	}
 }
 

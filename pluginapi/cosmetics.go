@@ -111,7 +111,7 @@ var textSlots = []string{SlotName, SlotTitle}
 // still-before-moving, because somebody scanning it is deciding how loud they
 // want to be.
 //
-// Sixteen: eight text effects, four frames, four grounds. A cosmetic system's
+// Twenty-seven: thirteen text effects, ten frames, four grounds. A cosmetic system's
 // failure mode is a hundred near-identical glows nobody can tell apart in a
 // list, and every one of these is distinguishable at a glance at the size it is
 // actually seen — a table row, a 30px avatar — which is the only test that
@@ -163,7 +163,7 @@ var Effects = []Effect{
 	{
 		Slug:        "rainbow",
 		Label:       "Rainbow",
-		Description: "Cycles through the spectrum. As subtle as it sounds.",
+		Description: "Cycles through the spectrum, trailing rainbow motes. As subtle as it sounds.",
 		Slots:       textSlots,
 		Tinted:      true,
 		Animated:    true,
@@ -173,6 +173,46 @@ var Effects = []Effect{
 		Label:       "Sparkle",
 		Description: "Motes drift up off the letters.",
 		Slots:       textSlots,
+		Animated:    true,
+	},
+	{
+		Slug:        "embers",
+		Label:       "Embers",
+		Description: "Glowing orange letters shedding sparks that rise and sway.",
+		Slots:       textSlots,
+		Tinted:      true,
+		Animated:    true,
+	},
+	{
+		Slug:        "frost",
+		Label:       "Frost",
+		Description: "Ice-pale letters with snowflakes drifting down past them.",
+		Slots:       textSlots,
+		Tinted:      true,
+		Animated:    true,
+	},
+	{
+		Slug:        "sakura",
+		Label:       "Sakura",
+		Description: "Blossom-pink letters with petals falling across them.",
+		Slots:       textSlots,
+		Tinted:      true,
+		Animated:    true,
+	},
+	{
+		Slug:        "leaves",
+		Label:       "Leaves",
+		Description: "Leaf-green letters with leaves drifting down past them.",
+		Slots:       textSlots,
+		Tinted:      true,
+		Animated:    true,
+	},
+	{
+		Slug:        "celestial",
+		Label:       "Celestial",
+		Description: "Starlight gold sweeping through the letters, with stars twinkling around them.",
+		Slots:       textSlots,
+		Tinted:      true,
 		Animated:    true,
 	},
 
@@ -202,6 +242,58 @@ var Effects = []Effect{
 		Slug:        "frame-prism",
 		Label:       "Prism frame",
 		Description: "The ring turns through gold, ice and violet.",
+		Slots:       []string{SlotAvatar},
+		Tinted:      true,
+		Animated:    true,
+	},
+	// The frames below draw their motion on pseudo-elements, which an <img> and
+	// a clipping .avatar cannot carry, so the class belongs on a WRAPPER round
+	// the picture (the reference host's .fx-frame-host). On the bare picture
+	// they still draw their ring, without the motion around it.
+	{
+		Slug:        "frame-orbit",
+		Label:       "Orbit frame",
+		Description: "A pale ring with a bright spark circling it.",
+		Slots:       []string{SlotAvatar},
+		Tinted:      true,
+		Animated:    true,
+	},
+	{
+		Slug:        "frame-sakura",
+		Label:       "Sakura frame",
+		Description: "A blossom-pink ring with petals drifting past.",
+		Slots:       []string{SlotAvatar},
+		Tinted:      true,
+		Animated:    true,
+	},
+	{
+		Slug:        "frame-frost",
+		Label:       "Frost frame",
+		Description: "An icy ring with snowflakes drifting past.",
+		Slots:       []string{SlotAvatar},
+		Tinted:      true,
+		Animated:    true,
+	},
+	{
+		Slug:        "frame-leaves",
+		Label:       "Leaf frame",
+		Description: "A green ring with leaves drifting past.",
+		Slots:       []string{SlotAvatar},
+		Tinted:      true,
+		Animated:    true,
+	},
+	{
+		Slug:        "frame-rainbow",
+		Label:       "Rainbow frame",
+		Description: "A spinning spectrum ring throwing off rainbow motes.",
+		Slots:       []string{SlotAvatar},
+		Tinted:      true,
+		Animated:    true,
+	},
+	{
+		Slug:        "frame-celestial",
+		Label:       "Celestial frame",
+		Description: "A gold ring inside a turning constellation, with stars twinkling around it.",
 		Slots:       []string{SlotAvatar},
 		Tinted:      true,
 		Animated:    true,

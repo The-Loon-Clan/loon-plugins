@@ -136,7 +136,7 @@
                         {{range $it := .Items}}
                         <tr>
                             <td>{{.Name}}</td>
-                            <td class="text-muted">{{if .Rarity}}{{.Rarity}}{{end}}{{if .Featured}} · featured{{end}}{{with .AvailableUntil}} · until {{lastDayInput .}}{{end}}</td>
+                            <td class="text-muted">{{rarityLabel .Rarity}}{{if .Featured}} · featured{{end}}{{with .AvailableUntil}} · until {{lastDayInput .}}{{end}}</td>
                             <td class="text-muted">{{.RewardType}} #{{.RewardRef}}{{if .RewardDays}} · {{.RewardDays}}d{{end}}</td>
                             <td class="text-center"><span style="color:var(--bs-warning);">{{.PointsCost}}</span></td>
                             <td class="text-center">{{if lt .Stock 0}}<span class="text-muted">&#8734;</span>{{else}}{{.Stock}}{{end}}</td>
@@ -212,7 +212,7 @@
                                         <label class="fs-3xs">Rarity</label>
                                         <select aria-label="Rarity" name="rarity" class="form__select" style="width:90px;">
                                             <option value="">None</option>
-                                            {{range rarities}}<option value="{{.Key}}" {{if eq .Key $it.Rarity}}selected{{end}}>{{.Key}}</option>{{end}}
+                                            {{range rarities}}<option value="{{.Key}}" {{if eq .Key $it.Rarity}}selected{{end}}>{{.Label}}</option>{{end}}
                                         </select>
                                     </div>
                                     <div>

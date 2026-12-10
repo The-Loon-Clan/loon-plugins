@@ -96,13 +96,13 @@
          the same through the one line of script below. */}}
     <div class="shop-panel" role="dialog" aria-modal="true" aria-labelledby="shop-panel-title">
         <a class="shop-panel__scrim" href="{{$shop.CloseHref}}" tabindex="-1" aria-hidden="true"></a>
-        <div class="shop-panel__box{{if .Rarity}} shop-card--{{lower .Rarity}}{{end}}">
+        <div class="shop-panel__box{{if .Rarity}} shop-card--{{.Rarity}}{{end}}">
             <a class="shop-panel__close" href="{{$shop.CloseHref}}" aria-label="Close">&times;</a>
             <div class="shop-card__art shop-panel__art">{{template "shop-art" .}}</div>
             <div class="shop-panel__body">
                 <h3 class="shop-panel__title" id="shop-panel-title">{{.Name}}</h3>
                 <div class="shop-panel__meta">
-                    {{if .Rarity}}<span class="shop-rarity shop-rarity--{{lower .Rarity}}">{{.Rarity}}</span>{{end}}
+                    {{if .Rarity}}<span class="shop-rarity shop-rarity--{{.Rarity}}">{{rarityLabel .Rarity}}</span>{{end}}
                     <span>{{.Category}}</span>
                     {{if .LastDay}}<span>On sale until {{day .LastDay}}</span>{{end}}
                     {{if ge .Stock 0}}<span>{{.Stock}} left</span>{{end}}
@@ -169,7 +169,7 @@
 
 {{/* One card on a shelf: the whole card is the link that opens its panel. */}}
 {{define "shop-card"}}
-<a class="shop-card{{if .Rarity}} shop-card--{{lower .Rarity}}{{end}}{{if .Owned}} shop-card--owned{{end}}" href="{{.Href}}">
+<a class="shop-card{{if .Rarity}} shop-card--{{.Rarity}}{{end}}{{if .Owned}} shop-card--owned{{end}}" href="{{.Href}}">
     <span class="shop-card__art">
         {{if .LastDay}}<span class="shop-card__badge">Until {{day .LastDay}}</span>
         {{else if ge .Stock 0}}<span class="shop-card__badge">{{if .InStock}}{{.Stock}} left{{else}}Sold out{{end}}</span>{{end}}
@@ -179,7 +179,7 @@
     <span class="shop-card__body">
         <span class="shop-card__name">{{.Name}}</span>
         <span class="shop-card__foot">
-            {{if .Rarity}}<span class="shop-rarity shop-rarity--{{lower .Rarity}}">{{.Rarity}}</span>{{else}}<span></span>{{end}}
+            {{if .Rarity}}<span class="shop-rarity shop-rarity--{{.Rarity}}">{{rarityLabel .Rarity}}</span>{{else}}<span></span>{{end}}
             {{if .Owned}}<span class="shop-card__owned">Owned</span>
             {{else if .VariableCost}}<span class="shop-card__price">You choose</span>
             {{else}}<span class="shop-card__price">{{points .Cost}} pts</span>{{end}}
@@ -195,7 +195,10 @@
 {{define "shop-art"}}
 {{with .Preview}}
     {{if eq .Shape "avatar"}}
-    <span class="shop-art shop-art--avatar"><span class="avatar avatar--round poster--h0 {{.Class}}"><span class="avatar__fallback">{{$.Initial}}</span></span></span>
+    {{/* The frame class rides a WRAPPER, not the avatar: .avatar clips, and
+         the animated frames draw their rings and motes on pseudo-elements
+         outside it. */}}
+    <span class="shop-art shop-art--avatar"><span class="fx-frame-host {{.Class}}"><span class="avatar avatar--round poster--h0"><span class="avatar__fallback">{{$.Initial}}</span></span></span></span>
     {{else if eq .Shape "ground"}}
     <span class="shop-art shop-art--ground"><span class="fx-ground {{.Class}}"><span class="fx-ground__card">{{$.Viewer}}</span></span></span>
     {{else}}

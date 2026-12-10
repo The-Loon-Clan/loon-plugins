@@ -124,7 +124,7 @@ func (i *Item) Ended(now time.Time) bool {
 // Rarity is one tier on the shop's ladder.
 type Rarity struct {
 	Key   string // stored in items.rarity, and the card's CSS modifier
-	Label string // what the admin's dropdown calls it
+	Label string // what the card and the admin's dropdown call it
 }
 
 // Rarities is the ladder, lowest first. Order matters: the shop's "Rarity"
@@ -133,14 +133,24 @@ type Rarity struct {
 // A closed list rather than free text, because the card draws each tier with
 // its own colour — a tier the stylesheet has no rule for would render as an
 // unstyled word, which reads as a broken card rather than a rare one.
+//
+// Four plain words. The first cut was a seven-step gacha ladder (N to EX),
+// which the operator replaced (2026-12-10); migration 005 maps the old keys.
 var Rarities = []Rarity{
-	{Key: "N", Label: "N — Normal"},
-	{Key: "R", Label: "R — Rare"},
-	{Key: "SR", Label: "SR — Super rare"},
-	{Key: "SSR", Label: "SSR — Specially super rare"},
-	{Key: "UR", Label: "UR — Ultra rare"},
-	{Key: "LR", Label: "LR — Legend rare"},
-	{Key: "EX", Label: "EX — Extra"},
+	{Key: "common", Label: "Common"},
+	{Key: "rare", Label: "Rare"},
+	{Key: "legendary", Label: "Legendary"},
+	{Key: "mythic", Label: "Mythic"},
+}
+
+// rarityLabel is a tier's display word, empty for no tier.
+func rarityLabel(key string) string {
+	for _, r := range Rarities {
+		if r.Key == key {
+			return r.Label
+		}
+	}
+	return ""
 }
 
 // rarityRank is a tier's place on the ladder, 0 for none — so an item with no
