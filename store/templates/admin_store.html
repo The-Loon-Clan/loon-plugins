@@ -86,6 +86,28 @@
                                 </div>
                             </div>
                         </div>
+                        {{/* The shop card's presentation. None of the three
+                             changes a price or what is granted. */}}
+                        <div class="row g-3 mb-3">
+                            <div class="col-sm-3">
+                                <label class="form__label fs-sm" for="new-rarity">Rarity</label>
+                                <select id="new-rarity" name="rarity" class="form__select">
+                                    <option value="">None</option>
+                                    {{range rarities}}<option value="{{.Key}}">{{.Label}}</option>{{end}}
+                                </select>
+                            </div>
+                            <div class="col-sm-3">
+                                <label class="form__label fs-sm" for="new-until">On sale until</label>
+                                <input type="date" id="new-until" name="available_until" class="form__input">
+                                <div class="fs-3xs text-muted">last day, inclusive · blank = no end</div>
+                            </div>
+                            <div class="col-sm-2 d-flex align-items-end">
+                                <div class="form-check">
+                                    <input type="checkbox" name="featured" class="form-check-input" id="new-featured">
+                                    <label class="form-check-label fs-sm" for="new-featured">Featured</label>
+                                </div>
+                            </div>
+                        </div>
                         <button type="submit" class="button button--primary button--sm">Create</button>
                     </form>
                 </div>
@@ -101,6 +123,7 @@
                     <thead>
                         <tr>
                             <th>Name</th>
+                            <th>Shop</th>
                             <th>Reward</th>
                             <th class="text-center" style="width:70px;">Cost</th>
                             <th class="text-center" style="width:70px;">Stock</th>
@@ -113,6 +136,7 @@
                         {{range $it := .Items}}
                         <tr>
                             <td>{{.Name}}</td>
+                            <td class="text-muted">{{if .Rarity}}{{.Rarity}}{{end}}{{if .Featured}} · featured{{end}}{{with .AvailableUntil}} · until {{lastDayInput .}}{{end}}</td>
                             <td class="text-muted">{{.RewardType}} #{{.RewardRef}}{{if .RewardDays}} · {{.RewardDays}}d{{end}}</td>
                             <td class="text-center"><span style="color:var(--bs-warning);">{{.PointsCost}}</span></td>
                             <td class="text-center">{{if lt .Stock 0}}<span class="text-muted">&#8734;</span>{{else}}{{.Stock}}{{end}}</td>
@@ -130,7 +154,7 @@
                             </td>
                         </tr>
                         <tr id="edit-{{.ID}}">
-                            <td class="bg-elevated" colspan="7">
+                            <td class="bg-elevated" colspan="8">
                                 {{/* <details>, the same shape rewards_admin.html uses:
                                      a <tr> cannot be wrapped in <details>, but the cell
                                      can hold one. */}}
@@ -183,6 +207,21 @@
                                     <div>
                                         <label class="fs-3xs">Order</label>
                                         <input aria-label="Order" type="number" name="sort_order" class="form__input" value="{{.SortOrder}}" style="width:60px;">
+                                    </div>
+                                    <div>
+                                        <label class="fs-3xs">Rarity</label>
+                                        <select aria-label="Rarity" name="rarity" class="form__select" style="width:90px;">
+                                            <option value="">None</option>
+                                            {{range rarities}}<option value="{{.Key}}" {{if eq .Key $it.Rarity}}selected{{end}}>{{.Key}}</option>{{end}}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="fs-3xs">On sale until</label>
+                                        <input aria-label="On sale until" type="date" name="available_until" class="form__input" value="{{lastDayInput .AvailableUntil}}" style="width:150px;">
+                                    </div>
+                                    <div class="form-check">
+                                        <input type="checkbox" name="featured" class="form-check-input" id="feat-{{.ID}}" {{if .Featured}}checked{{end}}>
+                                        <label class="form-check-label fs-3xs" for="feat-{{.ID}}">Featured</label>
                                     </div>
                                     <div class="form-check">
                                         <input type="checkbox" name="active" class="form-check-input" id="act-{{.ID}}" {{if .Active}}checked{{end}}>

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
 	"github.com/the-loon-clan/loon-plugins/pluginapi/pgtest"
 )
 
@@ -382,4 +383,45 @@ func expiryOf(t *testing.T, s *PGStore, user int64, slug string) *time.Time {
 		t.Fatalf("expected one row for (%d, %s), got %d", user, slug, len(rows))
 	}
 	return rows[0].ExpiresAt
+}
+
+// ── Store purchases ──────────────────────────────────────────────────
+
+// TestABoughtFrameIsWornOnTheAvatar: the store grant auto-equips a first
+// purchase in the EFFECT's slot. It used to try the name slot for everything,
+// which a frame does not fit, so a bought frame sat unworn.
+func TestABoughtFrameIsWornOnTheAvatar(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	typ := itemType{p: &Plugin{st: s}}
+
+	label, err := typ.Grant(ctx, pluginapi.StorePurchase{UserID: member, Ref: "frame-gold"})
+	if err != nil {
+		t.Fatalf("Grant: %v", err)
+	}
+	if got, _ := s.EquippedBy(ctx, member, avatar); got != "frame-gold" {
+		t.Errorf("avatar slot = %q after buying a frame (label %q)", got, label)
+	}
+	if got, _ := s.EquippedBy(ctx, member, nameFX); got != "" {
+		t.Errorf("name slot = %q; a frame was put on the name", got)
+	}
+	owned, err := typ.OwnedRefs(ctx, member)
+	if err != nil || !owned["frame-gold"] {
+		t.Errorf("OwnedRefs = %v, %v; want frame-gold owned", owned, err)
+	}
+}
+
+// TestOwnedRefsSkipsALapsedUnlock: an expired unlock is not owned, or the shop
+// would refuse to sell somebody the thing they no longer have.
+func TestOwnedRefsSkipsALapsedUnlock(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	if err := s.Unlock(ctx, member, glow, "store", 1); err != nil {
+		t.Fatal(err)
+	}
+	expireInThePast(t, s, member, glow, -time.Minute)
+	owned, err := itemType{p: &Plugin{st: s}}.OwnedRefs(ctx, member)
+	if err != nil || owned[glow] {
+		t.Errorf("OwnedRefs = %v, %v; a lapsed unlock counted as owned", owned, err)
+	}
 }

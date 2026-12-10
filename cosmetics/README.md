@@ -64,7 +64,21 @@ have gone wrong quietly:
 | `POST /admin/p/titles/review` | mod | Approve, or turn down with a reason the member reads. |
 
 Store item types: `cosmetic` (an effect — pinned by `reward_ref`, or a chooser
-when blank) and `custom_title` (the right to propose one).
+of the **name** effects when blank) and `custom_title` (the right to propose
+one).
+
+In the shop, a pinned effect is **shelved and previewed by the slot it is worn
+in** — frames under Avatar frames drawn round an avatar, grounds under Profile
+backgrounds drawn behind a card, text effects under Name styles drawn on the
+viewer's own name — and the title right under Profile. Both types answer
+`StoreItemOwnership`, so the shop marks what a member owns and will not sell a
+permanent one twice.
+
+A first purchase is put on **in the effect's own slot**. It used to try the
+name slot for everything, so a bought frame was refused there as not fitting
+and sat unworn until the member found this page. The chooser used to offer the
+whole catalogue under the heading "Name effect" for the same reason it now
+offers only name effects.
 
 No background jobs. A dated unlock lapses by being asked, which is why the
 renderer's query joins back to `cosmetic_owned` rather than sweeping a table.

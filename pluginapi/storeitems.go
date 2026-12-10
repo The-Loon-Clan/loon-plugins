@@ -106,6 +106,68 @@ type StoreItemTypeInfo struct {
 	Reason string
 	// LedgerNote is the debit's description. Empty keeps the store's.
 	LedgerNote string
+	// Category is the shop section the item is listed under — one of the
+	// StoreCategory* names, or a new one. Per ITEM rather than per type,
+	// because one type can sell into several sections: a pinned avatar frame
+	// and a pinned name effect are both cosmetics. Empty lists it under
+	// StoreCategoryOther.
+	Category string
+	// Preview draws the item on its card as it will actually look. Nil draws
+	// the type's icon.
+	Preview *StorePreview
+}
+
+// The shop's sections. Shared names rather than each provider's own wording,
+// because a section is where two providers MEET: the store's medals and the
+// pointstore's flair both belong under Badges, and "Badges" from one and
+// "Badge" from the other would split one shelf into two.
+const (
+	StoreCategoryNameStyles   = "Name styles"
+	StoreCategoryAvatarFrames = "Avatar frames"
+	StoreCategoryBackgrounds  = "Profile backgrounds"
+	StoreCategoryProfile      = "Profile"
+	StoreCategoryBadges       = "Badges"
+	StoreCategoryRanks        = "Ranks"
+	StoreCategoryInvites      = "Invites"
+	StoreCategoryTransfer     = "Upload & freeleech"
+	StoreCategoryOther        = "Other"
+)
+
+// The shapes a store card can preview an item in. The store draws each one in
+// its own markup and puts Class on it — the same rule as Fields: a provider
+// names what to draw, never the HTML, so one plugin answers for the card.
+const (
+	// StorePreviewName is the viewer's own username wearing Class. Their own
+	// name rather than a sample word, because the length and the letters are
+	// most of how a text effect reads.
+	StorePreviewName = "name"
+	// StorePreviewAvatar is an avatar placeholder wearing Class — a frame.
+	StorePreviewAvatar = "avatar"
+	// StorePreviewGround is a small profile card whose background is Class.
+	StorePreviewGround = "ground"
+)
+
+// StorePreview is how a card draws an item.
+type StorePreview struct {
+	Shape string // a StorePreview* constant
+	Class string // the HOST's class for the effect, e.g. "fx-frame-gold"
+}
+
+// StoreItemOwnership is implemented by a StoreItemType whose items a member
+// can already HOLD — an effect, a right — as opposed to a quantity they can
+// keep buying. Optional: a type without it is never "owned".
+//
+// What the store does with the answer: marks the card Owned, lets the member
+// hide what they have, and refuses to sell a PERMANENT one twice. Buying an
+// effect you already own forever spends points for nothing, and the provider's
+// Grant cannot tell a duplicate from a first purchase without asking the same
+// question.
+type StoreItemOwnership interface {
+	// OwnedRefs returns the reward_refs this member currently holds — live
+	// ones only, an expired unlock is not owned. A set for the whole page
+	// rather than a question per item, so a shelf of sixteen effects is one
+	// query, not sixteen.
+	OwnedRefs(ctx context.Context, userID int64) (map[string]bool, error)
 }
 
 // StoreRefusal is a refusal whose own sentence the BUYER reads, as opposed to

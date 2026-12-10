@@ -36,8 +36,22 @@ func (t titleItemType) Describe(ctx context.Context, ref string) pluginapi.Store
 		// difference between "it didn't work" and "it is waiting".
 		Reason:     "spend_cosmetic",
 		LedgerNote: "Bought the right to a custom title",
+		Category:   pluginapi.StoreCategoryProfile,
 	}
 }
+
+// OwnedRefs answers for the one ref this type has, "": a member who holds the
+// right owns the item. Selling it twice would buy nothing — the right is a
+// flag, and a second unlock of a permanent one changes no row.
+func (t titleItemType) OwnedRefs(ctx context.Context, userID int64) (map[string]bool, error) {
+	ok, err := t.p.st.Owns(ctx, userID, titleUnlock)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]bool{"": ok}, nil
+}
+
+var _ pluginapi.StoreItemOwnership = titleItemType{}
 
 // Validate refuses a ref, because this type has none and a def carrying one is
 // an admin expecting behaviour that does not exist.

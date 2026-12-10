@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/the-loon-clan/loon-plugins/pluginapi"
 	"github.com/the-loon-clan/loon/core"
@@ -35,16 +36,24 @@ func render(t *testing.T, name string, data map[string]any) string {
 	return s
 }
 
+// shopData is the store page's data as StorePage builds it, with item `open`'s
+// buy panel showing.
+func shopData(items []*Item, open, balance int,
+	describe func(*Item) *pluginapi.StoreItemTypeInfo, owned map[string]bool) map[string]any {
+	if describe == nil {
+		describe = func(*Item) *pluginapi.StoreItemTypeInfo { return nil }
+	}
+	v := buildShop(items, shopQuery{Open: open}, time.Now(), "kanri", describe,
+		func(string) map[string]bool { return owned })
+	return map[string]any{"Shop": v, "Balance": balance}
+}
+
 func TestStorePageRenders(t *testing.T) {
-	got := render(t, "store.html", map[string]any{
-		"Items": []Item{
-			{ID: 1, Name: "Shiny Badge", Description: "it shines", PointsCost: 500, Active: true, Stock: -1},
-		},
-		"Balance": 1200,
-		"Error":   "",
-		"Ok":      "",
-	})
-	for _, want := range []string{"Shiny Badge", "500", "test-csrf"} {
+	got := render(t, "store.html", shopData([]*Item{
+		{ID: 1, Name: "Shiny Badge", Description: "it shines", PointsCost: 500,
+			RewardType: "rank", Active: true, Stock: -1, Rarity: "SSR"},
+	}, 1, 1200, nil, nil))
+	for _, want := range []string{"Shiny Badge", "500 pts", "test-csrf", "shop-card--ssr", "Ranks"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("store page missing %q", want)
 		}
@@ -84,17 +93,14 @@ func TestAdminStoreRenders(t *testing.T) {
 // abort mid-card with a 200.
 func TestStorePageDrawsAContributedBuyControl(t *testing.T) {
 	info := (&fakeItemType{}).Describe(context.Background(), "")
-	got := render(t, "store.html", map[string]any{
-		"Items": []Item{{ID: 7, Name: "Charity", PointsCost: 1, RewardType: "charity",
-			Active: true, Stock: -1}},
-		"Widgets": map[int]*pluginapi.StoreItemTypeInfo{7: &info},
-		"Balance": 20000,
-	})
+	got := render(t, "store.html", shopData([]*Item{{ID: 7, Name: "Charity", PointsCost: 1,
+		RewardType: "charity", Active: true, Stock: -1}}, 7, 20000,
+		func(*Item) *pluginapi.StoreItemTypeInfo { return &info }, nil))
 	for _, want := range []string{
 		`name="f_amount"`, `min="1000"`, `max="50000"`, // the bounds the form must show
 		`name="f_band"`, `value="0.5" selected`, // the closed set, at its default
 		`for="f-7-amount"`,   // the label is attached to its input
-		"Give", "you choose", // the type's own words, not "Buy for 1 pts"
+		"Give", "You choose", // the type's own words, not "Buy for 1 pts"
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the buy control is missing %q", want)
@@ -109,7 +115,7 @@ func TestStorePageDrawsAContributedBuyControl(t *testing.T) {
 // The empty state is what an operator sees on a fresh install, and a range
 // over nothing is where a missing {{else}} shows up.
 func TestStorePagesRenderEmpty(t *testing.T) {
-	render(t, "store.html", map[string]any{"Items": []Item{}, "Balance": 0})
+	render(t, "store.html", shopData(nil, 0, 0, nil, nil))
 	render(t, "store_history.html", map[string]any{
 		"Entries": []core.LedgerEntry{}, "Total": 0, "Balance": 0,
 		"PaginationHTML": template.HTML("")})
@@ -126,7 +132,7 @@ func TestTheTabStripIsOnByDefaultAndOffWhenSuppressed(t *testing.T) {
 		name string
 		data map[string]any
 	}{
-		{"store.html", map[string]any{"Items": []Item{}, "Balance": 0}},
+		{"store.html", shopData(nil, 0, 0, nil, nil)},
 		{"store_history.html", map[string]any{
 			"Entries": []core.LedgerEntry{}, "Total": 0, "Balance": 0,
 			"PaginationHTML": template.HTML("")}},

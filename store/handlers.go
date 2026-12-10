@@ -138,10 +138,15 @@ func (h *Handlers) itemAvailable(it *Item) bool {
 	return true
 }
 
-// StorePage lists purchasable items and the viewer's balance.
+// StorePage is the shop: sections, a shelf of cards, and the open card's buy
+// panel. See shop.go for the view and why its state lives in the URL.
 func (h *Handlers) StorePage(c *gin.Context) {
 	ctx := c.Request.Context()
-	items, err := h.store.ListItems(ctx, true)
+	user, _ := h.auth.CurrentUser(c)
+	staff := previewer(user)
+	// Staff list the whole catalogue, inactive included, so an item can be
+	// stocked, seen in place and test-bought before members are shown it.
+	items, err := h.store.ListItems(ctx, !staff)
 	if err == nil {
 		// Hide what this site's flavour cannot honour — a GB-of-upload item
 		// with no tracker would take points for a number nothing displays.
@@ -156,27 +161,31 @@ func (h *Handlers) StorePage(c *gin.Context) {
 	if err != nil {
 		h.errs.Report(ctx, "store/list", err)
 	}
-	balance := 0
-	if user, ok := h.auth.CurrentUser(c); ok && user != nil {
+	balance, viewer, uid := 0, "", int64(0)
+	if user != nil {
 		balance, _ = h.points.Balance(ctx, user.ID)
+		viewer, uid = user.Username, user.ID
 	}
 	// The buy controls, per ITEM rather than per kind: a contributed type
 	// shapes its widget from the def's own reward_ref, so two charity items
-	// with different bands are two different controls. Absent key = the
-	// store's plain Buy button, which is every builtin item.
-	widgets := map[int]*pluginapi.StoreItemTypeInfo{}
-	for _, it := range items {
-		if t, ok := h.itemType(it.RewardType); ok {
-			info := t.Describe(ctx, it.RewardRef)
-			widgets[it.ID] = &info
+	// with different bands are two different controls, and a frame and a name
+	// effect of the same type sit on different shelves.
+	describe := func(it *Item) *pluginapi.StoreItemTypeInfo {
+		t, ok := h.itemType(it.RewardType)
+		if !ok {
+			return nil
 		}
+		info := t.Describe(ctx, it.RewardRef)
+		return &info
 	}
+	view := buildShop(items, readShopQuery(c), time.Now(), viewer, describe, h.ownedLookup(ctx, uid))
 	renderPage(c, "Store", "store.html", gin.H{
-		"Items":   items,
-		"Widgets": widgets,
-		"Balance": balance,
-		"Error":   c.Query("error"),
-		"Ok":      c.Query("ok"),
+		"Shop":      view,
+		"Balance":   balance,
+		"EarnHref":  deps.EarnHref,
+		"SideLinks": sideLinks(c),
+		"Error":     c.Query("error"),
+		"Ok":        c.Query("ok"),
 	})
 }
 
@@ -250,10 +259,11 @@ func (h *Handlers) BuyItem(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/store?error=item+not+found")
 		return
 	}
-	if !item.Active || !h.itemAvailable(item) {
-		// The flavour check matches the listing's: an item the shop hides
-		// must refuse a hand-crafted POST too, or the filter is decoration.
-		c.Redirect(http.StatusFound, "/store?error=item+unavailable")
+	if (!item.Active && !previewer(user)) || !h.itemAvailable(item) || item.Ended(time.Now()) {
+		// The flavour and end-date checks match the listing's: an item the
+		// shop hides must refuse a hand-crafted POST too, or the filter is
+		// decoration.
+		c.Redirect(http.StatusFound, back(c, "error", "item unavailable"))
 		return
 	}
 
@@ -273,19 +283,38 @@ func (h *Handlers) BuyItem(c *gin.Context) {
 				Data: Purchased{ItemID: item.ID, Name: item.Name, Cost: cost, Reward: reward},
 			})
 		}
-		c.Redirect(http.StatusFound, "/store?ok="+neturl.QueryEscape(reward))
+		c.Redirect(http.StatusFound, back(c, "ok", reward))
 	case errors.Is(err, errOutOfStock):
-		c.Redirect(http.StatusFound, "/store?error=out+of+stock")
+		c.Redirect(http.StatusFound, back(c, "error", "out of stock"))
 	case errors.Is(err, core.ErrInsufficientPoints):
-		c.Redirect(http.StatusFound, "/store?error=not+enough+points")
+		c.Redirect(http.StatusFound, back(c, "error", "not enough points"))
 	case memberSentence(err) != "":
 		// A refusal the buyer can act on — the amount was outside the item's
 		// bounds, or a contributed type had nothing to give. Shown as written.
-		c.Redirect(http.StatusFound, "/store?error="+neturl.QueryEscape(memberSentence(err)))
+		c.Redirect(http.StatusFound, back(c, "error", memberSentence(err)))
 	default:
 		// purchase already logged the specifics via h.errs.Report.
-		c.Redirect(http.StatusFound, "/store?error=purchase+failed")
+		c.Redirect(http.StatusFound, back(c, "error", "purchase failed"))
 	}
+}
+
+// previewer reports whether a viewer sees, and may buy, INACTIVE items: an
+// admin, so a new item can be checked on the real page — drawn with the real
+// preview, bought through the real grant — before it is opened to members by
+// ticking Active. Admin rather than mod because a purchase here spends real
+// points on something members cannot get, which is testing, not moderating.
+func previewer(u *core.User) bool { return u != nil && u.AtLeast(core.RoleAdmin) }
+
+// back is where a buy lands: the shop, on the section the member bought from,
+// with the outcome. The section comes off the form, so it is bounded the same
+// way the page bounds it off the URL — it is reflected into a Location header.
+func back(c *gin.Context, key, msg string) string {
+	v := neturl.Values{}
+	if k := c.PostForm("cat"); keyRe.MatchString(k) {
+		v.Set("cat", k)
+	}
+	v.Set(key, msg)
+	return "/store?" + v.Encode()
 }
 
 // purchase runs the buy transaction and returns the granted reward's label
@@ -318,6 +347,21 @@ func (h *Handlers) purchase(ctx context.Context, userID int, item *Item, fields 
 			return "", 0, err
 		}
 		cost = c
+		// Owning it already, for good, means this sale buys nothing: a
+		// permanent unlock granted twice changes no row. A timed one is
+		// different — buying again extends it — so only RewardDays == 0 is
+		// refused. Asked here, before the stock claim, so a refusal costs
+		// nothing.
+		if o, ok := t.(pluginapi.StoreItemOwnership); ok && item.RewardDays == 0 {
+			owned, err := o.OwnedRefs(ctx, int64(userID))
+			if err != nil {
+				h.errs.Report(ctx, "store/owned", err)
+				return "", 0, err
+			}
+			if owned[item.RewardRef] {
+				return "", 0, pluginapi.StoreRefusal("You already own that.")
+			}
+		}
 		// The receipt keeps the transaction's own meaning: charity bought
 		// through the shop still reads as charity in the member's history,
 		// under the same ledger code the charity page has always written.
@@ -525,8 +569,11 @@ func (h *Handlers) AdminStorePage(c *gin.Context) {
 }
 
 func (h *Handlers) CreateItem(c *gin.Context) {
-	it := itemFromForm(c)
-	if err := h.validateItem(c.Request.Context(), it); err != nil {
+	it, err := itemFromForm(c)
+	if err == nil {
+		err = h.validateItem(c.Request.Context(), it)
+	}
+	if err != nil {
 		c.Redirect(http.StatusFound, "/admin/store?error="+neturl.QueryEscape(err.Error()))
 		return
 	}
@@ -540,9 +587,12 @@ func (h *Handlers) CreateItem(c *gin.Context) {
 
 func (h *Handlers) UpdateItem(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
-	it := itemFromForm(c)
-	it.ID = id
-	if err := h.validateItem(c.Request.Context(), it); err != nil {
+	it, err := itemFromForm(c)
+	if err == nil {
+		it.ID = id
+		err = h.validateItem(c.Request.Context(), it)
+	}
+	if err != nil {
 		c.Redirect(http.StatusFound, "/admin/store?error="+neturl.QueryEscape(err.Error()))
 		return
 	}
@@ -566,7 +616,21 @@ func (h *Handlers) DeleteItem(c *gin.Context) {
 
 // itemFromForm reads a catalog item off an admin form. Missing/blank
 // stock means unlimited (-1).
-func itemFromForm(c *gin.Context) *Item {
+//
+// available_until is a DATE, the last day on sale, stored as the instant that
+// day ends (UTC) — "until 1 Jan" sells through all of 1 January. An unreadable
+// date is an error rather than "no end": an admin who typed one meant to end
+// the sale, and dropping it would sell a limited item forever.
+func itemFromForm(c *gin.Context) (*Item, error) {
+	var until *time.Time
+	if s := strings.TrimSpace(c.PostForm("available_until")); s != "" {
+		day, err := time.ParseInLocation("2006-01-02", s, time.UTC)
+		if err != nil {
+			return nil, fmt.Errorf("available until %q is not a date (YYYY-MM-DD)", s)
+		}
+		end := day.AddDate(0, 0, 1)
+		until = &end
+	}
 	cost, _ := strconv.Atoi(c.PostForm("points_cost"))
 	days, _ := strconv.Atoi(c.PostForm("reward_days"))
 	so, _ := strconv.Atoi(c.PostForm("sort_order"))
@@ -578,18 +642,25 @@ func itemFromForm(c *gin.Context) *Item {
 	}
 	active := c.PostForm("active")
 	return &Item{
-		Name:        strings.TrimSpace(c.PostForm("name")),
-		Description: strings.TrimSpace(c.PostForm("description")),
-		PointsCost:  cost,
-		RewardType:  strings.TrimSpace(c.PostForm("reward_type")),
-		RewardRef:   strings.TrimSpace(c.PostForm("reward_ref")),
-		RewardDays:  days,
-		Stock:       stock,
-		Active:      active == "on" || active == "1" || active == "true",
-		SortOrder:   so,
-		Flavour:     strings.TrimSpace(c.PostForm("flavour")),
-	}
+		Name:           strings.TrimSpace(c.PostForm("name")),
+		Description:    strings.TrimSpace(c.PostForm("description")),
+		PointsCost:     cost,
+		RewardType:     strings.TrimSpace(c.PostForm("reward_type")),
+		RewardRef:      strings.TrimSpace(c.PostForm("reward_ref")),
+		RewardDays:     days,
+		Stock:          stock,
+		Active:         active == "on" || active == "1" || active == "true",
+		SortOrder:      so,
+		Flavour:        strings.TrimSpace(c.PostForm("flavour")),
+		Rarity:         strings.TrimSpace(c.PostForm("rarity")),
+		Featured:       checked(c.PostForm("featured")),
+		AvailableUntil: until,
+	}, nil
 }
+
+// checked reads an HTML checkbox: "on" from a browser, the other two from a
+// hand-written client.
+func checked(v string) bool { return v == "on" || v == "1" || v == "true" }
 
 // validItem gates creation/update: shared shape checks plus per-reward
 // validation so a mis-configured item can't be saved (and later fail at
@@ -600,6 +671,9 @@ func validItem(it *Item) error {
 	}
 	if it.PointsCost <= 0 {
 		return errors.New("points cost must be positive")
+	}
+	if it.Rarity != "" && rarityRank(it.Rarity) == 0 {
+		return fmt.Errorf("unknown rarity %q", it.Rarity)
 	}
 	// Flavour: empty means both (the pre-flavour default); anything else
 	// must be one of the three, or the shop's filter has a row it cannot

@@ -11,7 +11,7 @@ Self-contained data layer (owns `store.items` / `store.purchases` in its own `st
 Routes are registered in `Provision` on the shared Gin engine:
 
 - **Authed** (`c.Auth.Authenticate()` — any logged-in user):
-  - `GET /store` — `StorePage`, lists active items + the viewer's points balance.
+  - `GET /store` — `StorePage`, the shop: a section sidebar, a shelf of cards, and one card's buy panel. Its whole state is query parameters — `?cat=` the section (a key like `avatar-frames`, or `featured`), `?sort=` (`new`, `price-asc`, `price-desc`, `rarity`; empty is the catalogue's own `sort_order`), `?hide=owned`, and `?item=<id>` for the open panel — so every view is a link, the back button undoes the last click, and the page works without script. See `shop.go`.
   - `POST /store/buy/:id` — `BuyItem`, runs the purchase transaction.
   - `GET /store/history` — `HistoryPage`, the viewer's own purchase history.
 - **Admin** (`c.Auth.RequireUser(core.RoleMod)` — mod or above):
@@ -25,7 +25,9 @@ Process kinds: `Metadata.Processes` is empty → **web/all only** (session UI). 
 ## Data
 
 - Owns two tables in its **own `store` Postgres schema** — the first plugin to do so. The migrations ship embedded in the plugin (`migrations/001_init.sql`, wired via `Metadata.Migrations`); loon's `core.RunPluginMigrations` creates the `store` schema at boot, applies the files with `search_path` scoped to it (so unqualified names become `store.*`), and tracks them in `core.plugin_migrations`. (The older plugins still ship host-numbered public-schema migrations pending the same conversion.)
-  - `store.items` (`id, name, description, points_cost, reward_type, reward_ref, reward_days, stock, active, sort_order, created_at`). `stock = -1` means unlimited; `reward_ref` is the target rank id for `reward_type = 'rank'`; `reward_days` is the grant duration.
+  - `store.items` (`id, name, description, points_cost, reward_type, reward_ref, reward_days, stock, active, sort_order, flavour, created_at, rarity, featured, available_until`). `stock = -1` means unlimited; `reward_ref` is the target rank id for `reward_type = 'rank'`; `reward_days` is the grant duration.
+    - **Shop presentation** (migration 004): `rarity` is a tier from the closed ladder in `models.go` (`N R SR SSR UR LR EX`, or empty) — a closed list because the card draws each tier in its own colour; `featured` adds the item to the Featured shelf as well as its own; `available_until` ends a limited-time item — the shop stops listing it and the buy path refuses it from that instant. The admin form takes the **last day on sale** and stores the instant that day ends (UTC). None of the three changes a price or a grant.
+    - **Unlimited stock stays at -1.** `ClaimStock` used to decrement unlimited rows too (a live catalogue had walked to -37); the in-memory double never did, which is why no unit test saw it. Fixed in the SQL, drifted rows repaired by 004, pinned by an integration test.
   - `store.purchases` (`id, user_id, item_id, points_spent, created_at`) — the store's own audit ledger, separate from the points ledger.
 - **The PGStore schema-qualifies every table** (`store.items`, not `store_items`) because the shared `c.Storage.DB()` pool runs with the default `public` search_path — never `SET search_path` on a pooled connection.
 
@@ -39,6 +41,9 @@ Process kinds: `Metadata.Processes` is empty → **web/all only** (session UI). 
   - `BaseData(c, extra) gin.H` — merges the host's page chrome (viewer, nav, CSRF, notification counts) into the template data map.
   - `Paginate(page, pageSize, totalItems, baseURL) any` — builds the view-model the host's pagination partial consumes. Returned as `any` so the plugin never learns the host's type; the template reads it by field name.
   - `PageOffset(page, pageSize) int` — the SQL offset. Separate from `Paginate` because it is needed *before* the query, while the view-model cannot be built until the total is known.
+
+  - `EarnHref string` (optional) — where the balance card's "How to earn points" goes. Empty hides the link: which page explains a site's economy is the host's to know.
+  - `SideLinks func(c) []Tab` (optional) — host pages listed under the shop's sections, e.g. the page where bought cosmetics are worn.
 
   `Provision` fails loud if `SetDeps` was skipped. The **viewer is deliberately not a dep**: it comes off `core.Auth.CurrentUser(c)`, which every plugin already has — taking it would mean exporting a host type (`*models.User`) when all three call sites want an id.
 - **Templates**: `store.html`, `store_history.html` and `admin_store.html` are the host's, not the plugin's. An adopting site must provide them; see "Template contract" below.
@@ -81,6 +86,12 @@ The store's own reward types are a closed set for a good reason (each one is a c
 - **An item whose provider is absent is hidden**, exactly like an item whose flavour half is off: taking points for something nothing can deliver is worse than an item that is missing.
 - The def editor's Reward dropdown is `builtinTypes` plus whatever is registered — so a hand-kept `<option>` list can no longer drift from the code that grants (which is how the `invite` type sat un-creatable while its buy path already worked).
 
+What a type may add for the shop page, all optional:
+
+- **`Category`** on `StoreItemTypeInfo` — the section the item is shelved under, per item (a pinned frame and a pinned name effect are one type on two shelves). Use the shared `pluginapi.StoreCategory*` names so two providers selling the same kind of thing meet on one shelf; a new name gets its own section after the shared ones. Empty is **Other**. The store's own types map in `builtinCategory`.
+- **`Preview`** — `{Shape, Class}`: draw the item as the viewer's own name (`StorePreviewName`), an avatar (`StorePreviewAvatar`) or a profile card (`StorePreviewGround`) wearing the host's class. A shape and a class, never markup — same rule as the buy control. Nil draws the type's icon.
+- **`pluginapi.StoreItemOwnership`** — `OwnedRefs(ctx, userID)` returns the refs the member holds. The card then says **Owned**, `?hide=owned` hides it, and the buy path **refuses a permanent item the member already owns** (`reward_days = 0`): a second unlock of something held forever changes no row and would only spend the points. A timed one is offered again as "Extend", because buying more time is real. Asked once per type per page.
+
 In tree: **charity** (`games`) is the first, an amount the buyer chooses and a ratio band the def may pin.
 
 ## Files
@@ -91,6 +102,9 @@ In tree: **charity** (`games`) is the first, an amount the buyer chooses and a r
 - `models.go` — `Item` / `Purchase` structs, `RewardType` enum, `Item.InStock()`.
 - `store.go` — `Store` interface (list / get / CRUD / claim / restore / record).
 - `store_pg.go` — `PGStore`, the sqlx-backed production impl (schema-qualified; atomic stock claim/restore).
+- `migrations/004_shop.sql` — `rarity`, `featured`, `available_until`, and the repair of drifted unlimited stock.
+- `shop.go` — the shop page's view: sections, shelves, sort orders, the URL state (`shopQuery`) and its bounds (`keyRe` — the section is reflected into links and a redirect).
+- `stylesheet.go` — the shop's layout, registered as the plugin's stylesheet. Surfaces use host variables; the rarity tones are literals on purpose.
 - `handlers.go` — `StorePage`, `BuyItem` + `purchase` (the transaction), `grantReward`, admin CRUD, `itemFromForm`/`validItem`.
 - `store_test.go` — `memStore` + fakes; validation, `InStock`, reward dispatch, and every path of `purchase`.
 - `schema_pg_test.go` (`//go:build integration`) — applies the embedded migrations + round-trips the `PGStore` against real Postgres.
@@ -108,7 +122,7 @@ supplies three templates:
 
 | Template | Keys |
 |---|---|
-| `store.html` | `Items` (`[]Item`, active only), `Balance` (`int`), `Error` (string, from `?error=`), `Ok` (string, from `?ok=`) |
+| `store.html` | `Shop` (`shopView` — sections, shelves, the open panel; see `shop.go`), `Balance` (`int`), `EarnHref` (string), `SideLinks` (`[]Tab`), `Error` (string, from `?error=`), `Ok` (string, from `?ok=`) |
 | `store_history.html` | `Entries` (`[]core.LedgerEntry`), `Total` (`int`), `Balance` (`int`), `Pagination` |
 | `admin_store.html` | `Items` (`[]Item`, **incl. inactive**), `Error` (string), `Ok` (**bool** — `?ok=1`) |
 

@@ -96,6 +96,23 @@ type Deps struct {
 	// Independent of ExtraTabs on purpose: a host that turns the strip back on
 	// must not also have to remember to re-wire its extra tabs.
 	SuppressTabs bool
+	// EarnHref is where the balance card's "How to earn points" goes. Empty
+	// hides the link: which page explains a site's economy — and whether one
+	// exists — is the host's to know, and a guessed URL would 404.
+	EarnHref string
+	// SideLinks are host pages listed under the shop's sections — "Customise
+	// your profile", say, for the page where bought effects are worn. Same
+	// terms as ExtraTabs: the host owns the routes, so it supplies the links.
+	// Optional.
+	SideLinks func(c *gin.Context) []Tab
+}
+
+// sideLinks resolves the host's sidebar links, tolerating an unset seam.
+func sideLinks(c *gin.Context) []Tab {
+	if deps.SideLinks == nil {
+		return nil
+	}
+	return deps.SideLinks(c)
 }
 
 // Tab is one host-supplied entry on the store's tab strip.
@@ -239,6 +256,9 @@ func (p *Plugin) Provision(c *core.Core) error {
 		errs:    c.Errors,
 		core:    c,
 	}
+
+	// The shop page's layout. See stylesheet.go.
+	pluginapi.RegisterStylesheet(c, "store", storeCSS)
 
 	// Announce purchases so achievements and stats can react without the store
 	// knowing they exist.

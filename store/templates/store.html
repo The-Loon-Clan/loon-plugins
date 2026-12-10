@@ -1,111 +1,207 @@
 {{define "store.html"}}
-    <div class="container mt-4 page-narrow">
+{{/* The shop. Sections down the side, a shelf of cards, and one card's buy
+     panel — all of it GET state (see shop.go), so every view is a link and
+     the page works without script. */}}
+<div class="container mt-4 page shop">
 
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2 class="mb-0 fw-semibold fs-lg">Store</h2>
-            <span class="tag tag--warning">{{.Balance}} pts</span>
+    <header class="shop__head">
+        <div>
+            <h2 class="shop__title">Store</h2>
+            <p class="shop__lede">Ranks, invites, and how you look — paid for with points.</p>
         </div>
-
-        {{/* Page links rather than Bootstrap's JS tabs: History pages
-             server-side, so it can't be a pre-rendered pane.
-
-             Off when the host sets Deps.SuppressTabs, because a host whose own
-             chrome already reaches these pages would otherwise stack two rows
-             of tabs offering the same places. Read as `not .HideTabs` so an
-             absent key renders the strip — see renderPage. */}}
-        {{if not .HideTabs}}
-        <ul class="nav tabs mb-3">
-            <li class="nav-item"><a class="nav-link active" href="/store">Store</a></li>
-            <li class="nav-item"><a class="nav-link" href="/store/history">History</a></li>
-            {{/* Host-supplied tabs (Deps.ExtraTabs) — pages in the points area
-                 that are not this plugin's. Absent seam, absent key, no
-                 iterations. */}}
-            {{range .ExtraTabs}}
-            <li class="nav-item"><a class="nav-link{{if .Active}} active{{end}}" href="{{.Href}}">{{.Label}}</a></li>
-            {{end}}
-        </ul>
-        {{end}}
-
-        {{if .Error}}<div class="notice notice--danger mb-3">{{.Error}}</div>{{end}}
-        {{if .Ok}}<div class="notice notice--success mb-3">Purchased {{.Ok}}. Enjoy!</div>{{end}}
-
-        {{if .Items}}
-        <div class="grid grid--2">
-            {{range $it := .Items}}
-            {{/* The buy control a contributed type declared for THIS item, or
-                 false for every item the store grants itself. Guarded on the
-                 key rather than indexed straight, so a caller that never heard
-                 of widgets renders plain cards instead of failing mid-page. */}}
-            {{$w := false}}{{if $.Widgets}}{{$w = index $.Widgets $it.ID}}{{end}}
-            {{/* h-100 on both: .panelV2 is height:fit-content, so without it
-                 the cards in a row stop matching and mt-auto on the form has
-                 no full-height column to push the button to the bottom of. */}}
-            <div class="panelV2 h-100">
-                <div class="panel__body h-100 d-flex flex-column">
-                        <div class="d-flex justify-content-between align-items-start mb-1">
-                            {{/* The icon comes from the item's reward type, not
-                                 from a column — see Item.Icon. aria-hidden
-                                 because the name beside it already says what
-                                 the item is. */}}
-                            <h3 class="mb-0" style="font-weight:600;font-size:.95rem;display:flex;align-items:center;gap:0.4rem;min-width:0;">
-                                <svg class="icon" aria-hidden="true" style="flex:none;width:1rem;height:1rem;opacity:0.75;"><use href="#{{if and $w $w.Icon}}{{$w.Icon}}{{else}}{{.Icon}}{{end}}"></use></svg>
-                                <span>{{.Name}}</span>
-                            </h3>
-                            {{/* A type that prices itself has no figure to show
-                                 until the member picks one — printing the def's
-                                 cost there would name a price nobody pays. */}}
-                            <span class="text-warning fw-semibold text-nowrap">
-                                {{if and $w $w.CostFrom}}you choose{{else}}{{.PointsCost}} pts{{end}}
-                            </span>
-                        </div>
-                        {{if .Description}}<p class="mb-2 fs-xs text-muted">{{.Description}}</p>{{end}}
-                        <div class="mb-3 fs-3xs text-muted">
-                            {{if eq .RewardType "rank"}}Grants a rank{{if .RewardDays}} for {{.RewardDays}} days{{end}}.{{end}}
-                            {{if and $w $w.Note}}{{$w.Note}}{{end}}
-                            {{if ge .Stock 0}}<span class="ms-1">{{.Stock}} left.</span>{{end}}
-                        </div>
-                        <form method="POST" action="/store/buy/{{.ID}}" class="mt-auto"
-                              {{if not $w}}onsubmit="return confirm('Spend {{.PointsCost}} points on {{.Name}}?')"{{end}}>
-                            <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
-                            {{/* The contributed type's own inputs, drawn by the
-                                 store in the store's vocabulary — the provider
-                                 declares fields, never markup, so this page
-                                 stays one plugin's answer for its own labels,
-                                 focus order and 390px width. Names are prefixed
-                                 so they cannot collide with _csrf. */}}
-                            {{if $w}}{{range $f := $w.Fields}}
-                            <div class="mb-2">
-                                <label class="form__label fs-3xs" for="f-{{$it.ID}}-{{$f.Name}}">
-                                    {{$f.Label}}{{if $f.Suffix}} ({{$f.Suffix}}){{end}}
-                                </label>
-                                {{if eq $f.Kind "select"}}
-                                <select class="form__input" id="f-{{$it.ID}}-{{$f.Name}}" name="f_{{$f.Name}}">
-                                    {{range $f.Options}}
-                                    <option value="{{.Value}}" {{if eq .Value $f.Default}}selected{{end}}>{{if .Label}}{{.Label}}{{else}}{{.Value}}{{end}}</option>
-                                    {{end}}
-                                </select>
-                                {{else}}
-                                <input type="number" class="form__input" id="f-{{$it.ID}}-{{$f.Name}}"
-                                       name="f_{{$f.Name}}" value="{{$f.Default}}"
-                                       {{if $f.Min}}min="{{$f.Min}}"{{end}}{{if $f.Max}} max="{{$f.Max}}"{{end}}>
-                                {{end}}
-                                {{if $f.Help}}<div class="fs-3xs text-muted">{{$f.Help}}</div>{{end}}
-                            </div>
-                            {{end}}{{end}}
-                            <button type="submit" class="button button--primary button--block"
-                                    {{if not .InStock}}disabled{{end}}>
-                                {{if not .InStock}}Out of stock{{else if and $w $w.ButtonLabel}}{{$w.ButtonLabel}}{{else}}Buy for {{.PointsCost}} pts{{end}}
-                            </button>
-                        </form>
-                </div>
+        <div class="shop__balance">
+            <div>
+                <span class="shop__balance-label">Your balance</span>
+                <strong class="shop__balance-value">{{points .Balance}} pts</strong>
             </div>
+            {{with .EarnHref}}<a class="shop__earn" href="{{.}}">How to earn points</a>{{end}}
+        </div>
+    </header>
+
+    {{/* Page links rather than Bootstrap's JS tabs: History pages
+         server-side, so it can't be a pre-rendered pane.
+
+         Off when the host sets Deps.SuppressTabs, because a host whose own
+         chrome already reaches these pages would otherwise stack two rows
+         of tabs offering the same places. Read as `not .HideTabs` so an
+         absent key renders the strip — see renderPage. */}}
+    {{if not .HideTabs}}
+    <ul class="nav tabs mb-3">
+        <li class="nav-item"><a class="nav-link active" href="/store">Store</a></li>
+        <li class="nav-item"><a class="nav-link" href="/store/history">History</a></li>
+        {{range .ExtraTabs}}
+        <li class="nav-item"><a class="nav-link{{if .Active}} active{{end}}" href="{{.Href}}">{{.Label}}</a></li>
+        {{end}}
+    </ul>
+    {{end}}
+
+    {{if .Error}}<div class="notice notice--danger mb-3">{{.Error}}</div>{{end}}
+    {{if .Ok}}<div class="notice notice--success mb-3">Purchased {{.Ok}}. Enjoy!</div>{{end}}
+
+    {{$shop := .Shop}}
+    <div class="shop__layout">
+        <nav class="shop__nav" aria-label="Store sections">
+            <ul class="shop__nav-list">
+                {{range $shop.Categories}}
+                <li>
+                    <a class="shop__nav-link{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>
+                        <span>{{.Label}}</span><span class="shop__count">{{.Count}}</span>
+                    </a>
+                </li>
+                {{end}}
+            </ul>
+            {{with .SideLinks}}
+            <ul class="shop__nav-list shop__nav-list--links">
+                {{range .}}<li><a class="shop__nav-link" href="{{.Href}}">{{.Label}}</a></li>{{end}}
+            </ul>
+            {{end}}
+        </nav>
+
+        <div class="shop__main">
+            {{/* The onchange handlers only save pressing Apply; the button is
+                 there for a browser running without script. */}}
+            <form class="shop__filters" method="get" action="/store">
+                {{with $shop.Query.Cat}}<input type="hidden" name="cat" value="{{.}}">{{end}}
+                <label class="visually-hidden" for="shop-sort">Order</label>
+                <select class="form__select shop__sort" id="shop-sort" name="sort" onchange="this.form.submit()">
+                    {{range $shop.Sorts}}<option value="{{.Key}}"{{if eq .Key $shop.Query.Sort}} selected{{end}}>{{.Label}}</option>{{end}}
+                </select>
+                <label class="shop__hide">
+                    <input type="checkbox" class="form-check-input" name="hide" value="owned" onchange="this.form.submit()"{{if $shop.Query.HideOwned}} checked{{end}}>
+                    Hide items I own
+                </label>
+                <noscript><button type="submit" class="button button--sm button--outlined">Apply</button></noscript>
+            </form>
+
+            {{range $shop.Sections}}
+            <section class="shop__section" aria-labelledby="shelf-{{.Key}}">
+                <h3 class="shop__section-title" id="shelf-{{.Key}}">{{.Label}} <span>{{len .Cards}} {{if eq (len .Cards) 1}}item{{else}}items{{end}}</span></h3>
+                <ul class="shop__grid">
+                    {{range .Cards}}<li>{{template "shop-card" .}}</li>{{end}}
+                </ul>
+            </section>
+            {{else}}
+            <div class="panelV2"><div class="panel__body text-muted">
+                {{if $shop.Total}}Nothing in this section{{if $shop.Query.HideOwned}} that you do not already own{{end}}. <a href="/store">See everything</a>.
+                {{else if $shop.Query.HideOwned}}You own everything in the store. <a href="/store">Show it all</a>.
+                {{else}}The store is empty right now. Check back soon.{{end}}
+            </div></div>
             {{end}}
         </div>
-        {{else}}
-        <div class="panelV2"><div class="panel__body text-muted">
-            The store is empty right now. Check back soon.
-        </div></div>
-        {{end}}
-
     </div>
+
+    {{with $shop.Open}}
+    {{/* The buy panel. A real page state rather than a script-opened modal:
+         the card links here, the scrim and the X link back, and Escape does
+         the same through the one line of script below. */}}
+    <div class="shop-panel" role="dialog" aria-modal="true" aria-labelledby="shop-panel-title">
+        <a class="shop-panel__scrim" href="{{$shop.CloseHref}}" tabindex="-1" aria-hidden="true"></a>
+        <div class="shop-panel__box{{if .Rarity}} shop-card--{{lower .Rarity}}{{end}}">
+            <a class="shop-panel__close" href="{{$shop.CloseHref}}" aria-label="Close">&times;</a>
+            <div class="shop-card__art shop-panel__art">{{template "shop-art" .}}</div>
+            <div class="shop-panel__body">
+                <h3 class="shop-panel__title" id="shop-panel-title">{{.Name}}</h3>
+                <div class="shop-panel__meta">
+                    {{if .Rarity}}<span class="shop-rarity shop-rarity--{{lower .Rarity}}">{{.Rarity}}</span>{{end}}
+                    <span>{{.Category}}</span>
+                    {{if .LastDay}}<span>On sale until {{day .LastDay}}</span>{{end}}
+                    {{if ge .Stock 0}}<span>{{.Stock}} left</span>{{end}}
+                </div>
+                {{if .Hidden}}<p class="notice notice--warning mb-2">Hidden — only admins can see this. Tick Active at /admin/store to open it to members.</p>{{end}}
+                {{if .Description}}<p class="shop-panel__desc">{{.Description}}</p>{{end}}
+                {{if .Note}}<p class="shop-panel__note">{{.Note}}</p>{{end}}
+                {{if eq .RewardType "rank"}}<p class="shop-panel__note">Grants a rank{{if .Days}} for {{.Days}} days{{end}}.</p>
+                {{else if and .Widget .Days}}<p class="shop-panel__note">Yours for {{.Days}} days.</p>{{end}}
+
+                {{if and .Owned (not .Rebuy)}}
+                <p class="notice notice--success mb-0">You own this.</p>
+                {{else}}
+                <form method="POST" action="/store/buy/{{.ID}}" class="shop-panel__form">
+                    <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                    {{with $shop.Query.Cat}}<input type="hidden" name="cat" value="{{.}}">{{end}}
+                    {{/* A contributed type's own inputs, drawn by the store in
+                         the store's vocabulary — the provider declares fields,
+                         never markup. Names are prefixed so they cannot collide
+                         with _csrf. */}}
+                    {{$id := .ID}}
+                    {{with .Widget}}{{range $f := .Fields}}
+                    <div class="mb-2">
+                        <label class="form__label fs-3xs" for="f-{{$id}}-{{$f.Name}}">
+                            {{$f.Label}}{{if $f.Suffix}} ({{$f.Suffix}}){{end}}
+                        </label>
+                        {{if eq $f.Kind "select"}}
+                        <select class="form__input" id="f-{{$id}}-{{$f.Name}}" name="f_{{$f.Name}}">
+                            {{range $f.Options}}
+                            <option value="{{.Value}}" {{if eq .Value $f.Default}}selected{{end}}>{{if .Label}}{{.Label}}{{else}}{{.Value}}{{end}}</option>
+                            {{end}}
+                        </select>
+                        {{else}}
+                        <input type="number" class="form__input" id="f-{{$id}}-{{$f.Name}}"
+                               name="f_{{$f.Name}}" value="{{$f.Default}}"
+                               {{if $f.Min}}min="{{$f.Min}}"{{end}}{{if $f.Max}} max="{{$f.Max}}"{{end}}>
+                        {{end}}
+                        {{if $f.Help}}<div class="fs-3xs text-muted">{{$f.Help}}</div>{{end}}
+                    </div>
+                    {{end}}{{end}}
+                    {{$short := and (not .VariableCost) (gt .Cost $.Balance)}}
+                    {{if $short}}<p class="shop-panel__short">You need {{points .Cost}} pts — {{points $.Balance}} in your balance.</p>{{end}}
+                    <button type="submit" class="button button--primary button--block" autofocus
+                            {{if or (not .InStock) $short}}disabled{{end}}>
+                        {{if not .InStock}}Sold out
+                        {{else if and .Widget .Widget.ButtonLabel}}{{.Widget.ButtonLabel}}
+                        {{else if .Rebuy}}Extend for {{points .Cost}} pts
+                        {{else}}Buy for {{points .Cost}} pts{{end}}
+                    </button>
+                </form>
+                {{end}}
+            </div>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') { window.location.href = {{$shop.CloseHref}}; }
+        });
+    </script>
+    {{end}}
+
+</div>
+{{end}}
+
+{{/* One card on a shelf: the whole card is the link that opens its panel. */}}
+{{define "shop-card"}}
+<a class="shop-card{{if .Rarity}} shop-card--{{lower .Rarity}}{{end}}{{if .Owned}} shop-card--owned{{end}}" href="{{.Href}}">
+    <span class="shop-card__art">
+        {{if .LastDay}}<span class="shop-card__badge">Until {{day .LastDay}}</span>
+        {{else if ge .Stock 0}}<span class="shop-card__badge">{{if .InStock}}{{.Stock}} left{{else}}Sold out{{end}}</span>{{end}}
+        {{if .Hidden}}<span class="shop-card__badge shop-card__badge--hidden">Hidden</span>{{end}}
+        {{template "shop-art" .}}
+    </span>
+    <span class="shop-card__body">
+        <span class="shop-card__name">{{.Name}}</span>
+        <span class="shop-card__foot">
+            {{if .Rarity}}<span class="shop-rarity shop-rarity--{{lower .Rarity}}">{{.Rarity}}</span>{{else}}<span></span>{{end}}
+            {{if .Owned}}<span class="shop-card__owned">Owned</span>
+            {{else if .VariableCost}}<span class="shop-card__price">You choose</span>
+            {{else}}<span class="shop-card__price">{{points .Cost}} pts</span>{{end}}
+        </span>
+    </span>
+</a>
+{{end}}
+
+{{/* What an item looks like. A cosmetic is drawn ON the shape it lands on —
+     the viewer's own name, an avatar, a profile card — with the HOST's class,
+     which is how the preview stays the effect rather than a picture of it.
+     Everything else gets its type's icon. */}}
+{{define "shop-art"}}
+{{with .Preview}}
+    {{if eq .Shape "avatar"}}
+    <span class="shop-art shop-art--avatar"><span class="avatar avatar--round poster--h0 {{.Class}}"><span class="avatar__fallback">{{$.Initial}}</span></span></span>
+    {{else if eq .Shape "ground"}}
+    <span class="shop-art shop-art--ground"><span class="fx-ground {{.Class}}"><span class="fx-ground__card">{{$.Viewer}}</span></span></span>
+    {{else}}
+    <span class="shop-art shop-art--name"><span class="fx-preview {{.Class}}">{{$.Viewer}}</span></span>
+    {{end}}
+{{else}}
+    <svg class="icon shop-art shop-art--icon" aria-hidden="true"><use href="#{{.Icon}}"></use></svg>
+{{end}}
 {{end}}

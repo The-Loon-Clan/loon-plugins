@@ -102,10 +102,86 @@ type Item struct {
 	// whose half is off, read through the store.flavour host seam.
 	Flavour   string    `db:"flavour"`
 	CreatedAt time.Time `db:"created_at"`
+	// Rarity is the tier the shop card wears — one of Rarities by key, or
+	// empty for an item that has none (a rank is not rarer than an invite).
+	// Presentation only: it changes no price and no grant.
+	Rarity string `db:"rarity"`
+	// Featured puts the item on the shop's Featured shelf as well as its own.
+	Featured bool `db:"featured"`
+	// AvailableUntil ends a limited-time item: the shop stops listing it and
+	// the buy path refuses it after this instant. Nil sells it indefinitely.
+	AvailableUntil *time.Time `db:"available_until"`
 }
 
 // InStock reports whether the item can still be bought.
 func (i *Item) InStock() bool { return i.Stock < 0 || i.Stock > 0 }
+
+// Ended reports whether a limited-time item's window has closed.
+func (i *Item) Ended(now time.Time) bool {
+	return i.AvailableUntil != nil && !now.Before(*i.AvailableUntil)
+}
+
+// Rarity is one tier on the shop's ladder.
+type Rarity struct {
+	Key   string // stored in items.rarity, and the card's CSS modifier
+	Label string // what the admin's dropdown calls it
+}
+
+// Rarities is the ladder, lowest first. Order matters: the shop's "Rarity"
+// sort and the admin dropdown both read it.
+//
+// A closed list rather than free text, because the card draws each tier with
+// its own colour — a tier the stylesheet has no rule for would render as an
+// unstyled word, which reads as a broken card rather than a rare one.
+var Rarities = []Rarity{
+	{Key: "N", Label: "N — Normal"},
+	{Key: "R", Label: "R — Rare"},
+	{Key: "SR", Label: "SR — Super rare"},
+	{Key: "SSR", Label: "SSR — Specially super rare"},
+	{Key: "UR", Label: "UR — Ultra rare"},
+	{Key: "LR", Label: "LR — Legend rare"},
+	{Key: "EX", Label: "EX — Extra"},
+}
+
+// rarityRank is a tier's place on the ladder, 0 for none — so an item with no
+// tier sorts below N rather than being lost among them.
+func rarityRank(key string) int {
+	for i, r := range Rarities {
+		if r.Key == key {
+			return i + 1
+		}
+	}
+	return 0
+}
+
+// builtinCategory is the shop section for the types the store grants itself.
+// Contributed types say their own (StoreItemTypeInfo.Category).
+func builtinCategory(kind string) string {
+	switch RewardType(kind) {
+	case RewardRank:
+		return pluginapi.StoreCategoryRanks
+	case RewardInvite:
+		return pluginapi.StoreCategoryInvites
+	case RewardPerk, RewardUpload, RewardDownload:
+		return pluginapi.StoreCategoryTransfer
+	case RewardFlair, RewardMedalGrant:
+		return pluginapi.StoreCategoryBadges
+	}
+	return pluginapi.StoreCategoryOther
+}
+
+// categoryOrder is the sidebar's order for the shared sections. A section a
+// provider invents goes after these, alphabetically; Other is always last.
+var categoryOrder = []string{
+	pluginapi.StoreCategoryNameStyles,
+	pluginapi.StoreCategoryAvatarFrames,
+	pluginapi.StoreCategoryBackgrounds,
+	pluginapi.StoreCategoryBadges,
+	pluginapi.StoreCategoryProfile,
+	pluginapi.StoreCategoryRanks,
+	pluginapi.StoreCategoryInvites,
+	pluginapi.StoreCategoryTransfer,
+}
 
 // Icon is the sprite id the store card draws beside an item's name.
 //

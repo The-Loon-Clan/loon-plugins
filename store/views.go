@@ -4,6 +4,7 @@ import (
 	"embed"
 	"html/template"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -30,6 +31,27 @@ var pageTmpl = template.Must(template.New("store").Funcs(template.FuncMap{
 		}
 		return *p
 	},
+	"points": formatPoints,
+	// day is a card badge's date: "1 Jan". No year, because a limited item
+	// ends within weeks, and the badge has the width of a price tag.
+	"day": func(t *time.Time) string {
+		if t == nil {
+			return ""
+		}
+		return t.Format("2 Jan")
+	},
+	// lastDayInput is an <input type="date"> value for available_until, which
+	// is stored as the instant the last day ENDS — so the day shown is the one
+	// before it, the same day the admin typed.
+	"lastDayInput": func(t *time.Time) string {
+		if t == nil {
+			return ""
+		}
+		return t.Add(-time.Nanosecond).Format("2006-01-02")
+	},
+	"rarities": func() []Rarity { return Rarities },
+	// lower is the rarity's CSS modifier: "SSR" is shop-card--ssr.
+	"lower": strings.ToLower,
 }).ParseFS(pageFS, "templates/*.html"))
 
 // page renders one fragment and hands it to the host for chrome.

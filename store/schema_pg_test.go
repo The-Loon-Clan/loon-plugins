@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
@@ -357,5 +358,79 @@ func TestImportIsIdempotentAndPreservesAdminPricing(t *testing.T) {
 	}
 	if cost != 1 {
 		t.Errorf("the importer clobbered an admin's price: %d — the catalog is supposed to own it", cost)
+	}
+}
+
+// TestUnlimitedStockStaysUnlimited: selling an unlimited item leaves it at -1.
+// ClaimStock used to decrement it anyway (a live catalogue had walked to -37),
+// and the in-memory double never did, which is why no unit test noticed.
+// Migration 004 puts drifted rows back; this also covers that repair.
+func TestUnlimitedStockStaysUnlimited(t *testing.T) {
+	db := testStoreDB(t)
+	applyStoreSchema(t, db)
+	ctx := context.Background()
+	s := NewPGStore(db)
+
+	it := &Item{Name: "Invite", PointsCost: 50000, RewardType: "invite", Stock: -1, Active: true, Flavour: "both"}
+	if err := s.CreateItem(ctx, it); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if ok, err := s.ClaimStock(ctx, it.ID); err != nil || !ok {
+			t.Fatalf("claim %d: %v %v", i, ok, err)
+		}
+	}
+	got, err := s.GetItem(ctx, it.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Stock != -1 {
+		t.Errorf("stock = %d after three sales of an unlimited item, want -1", got.Stock)
+	}
+
+	// A row that drifted before the fix is repaired by the migration's UPDATE.
+	if _, err := db.ExecContext(ctx, `UPDATE store.items SET stock = -37 WHERE id = $1`, it.ID); err != nil {
+		t.Fatal(err)
+	}
+	body, err := storeMigrations.ReadFile("migrations/004_shop.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// sqllint:allow migration body is an embedded .sql file, not user input
+	if _, err := db.ExecContext(ctx, "SET search_path = store, public;\n"+string(body)+"\nSET search_path = public;"); err != nil {
+		t.Fatalf("re-applying 004 (it must be idempotent): %v", err)
+	}
+	if got, _ := s.GetItem(ctx, it.ID); got.Stock != -1 {
+		t.Errorf("migration 004 left a drifted row at %d", got.Stock)
+	}
+}
+
+// TestShopFieldsRoundTrip: rarity, featured and the end date survive a save
+// and an update, including clearing the date back to "no end".
+func TestShopFieldsRoundTrip(t *testing.T) {
+	db := testStoreDB(t)
+	applyStoreSchema(t, db)
+	ctx := context.Background()
+	s := NewPGStore(db)
+
+	end := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+	it := &Item{Name: "Frost", PointsCost: 10000, RewardType: "rank", RewardRef: "2", Stock: 16,
+		Active: true, Flavour: "both", Rarity: "SR", Featured: true, AvailableUntil: &end}
+	if err := s.CreateItem(ctx, it); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetItem(ctx, it.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Rarity != "SR" || !got.Featured || got.AvailableUntil == nil || !got.AvailableUntil.Equal(end) {
+		t.Fatalf("round trip = %q %v %v", got.Rarity, got.Featured, got.AvailableUntil)
+	}
+	got.Rarity, got.Featured, got.AvailableUntil = "", false, nil
+	if err := s.UpdateItem(ctx, got); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = s.GetItem(ctx, it.ID); got.Rarity != "" || got.Featured || got.AvailableUntil != nil {
+		t.Errorf("update did not clear the shop fields: %q %v %v", got.Rarity, got.Featured, got.AvailableUntil)
 	}
 }

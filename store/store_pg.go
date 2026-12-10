@@ -6,7 +6,7 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-const itemCols = `id, name, description, points_cost, reward_type, reward_ref, reward_days, stock, active, sort_order, flavour, created_at`
+const itemCols = `id, name, description, points_cost, reward_type, reward_ref, reward_days, stock, active, sort_order, flavour, created_at, rarity, featured, available_until`
 
 // PGStore is the Postgres impl of Store over the dedicated "store"
 // schema (store.items / store.purchases), created by
@@ -40,11 +40,13 @@ func (r *PGStore) GetItem(ctx context.Context, id int) (*Item, error) {
 
 func (r *PGStore) CreateItem(ctx context.Context, it *Item) error {
 	return r.db.QueryRowxContext(ctx,
-		`INSERT INTO store.items (name, description, points_cost, reward_type, reward_ref, reward_days, stock, active, sort_order, flavour)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+		`INSERT INTO store.items (name, description, points_cost, reward_type, reward_ref, reward_days, stock, active, sort_order, flavour,
+		                          rarity, featured, available_until)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 		 RETURNING id, created_at`,
 		it.Name, it.Description, it.PointsCost, it.RewardType, it.RewardRef,
 		it.RewardDays, it.Stock, it.Active, it.SortOrder, it.Flavour,
+		it.Rarity, it.Featured, it.AvailableUntil,
 	).Scan(&it.ID, &it.CreatedAt)
 }
 
@@ -52,10 +54,12 @@ func (r *PGStore) UpdateItem(ctx context.Context, it *Item) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE store.items
 		    SET name=$2, description=$3, points_cost=$4, reward_type=$5, reward_ref=$6,
-		        reward_days=$7, stock=$8, active=$9, sort_order=$10, flavour=$11
+		        reward_days=$7, stock=$8, active=$9, sort_order=$10, flavour=$11,
+		        rarity=$12, featured=$13, available_until=$14
 		  WHERE id=$1`,
 		it.ID, it.Name, it.Description, it.PointsCost, it.RewardType, it.RewardRef,
-		it.RewardDays, it.Stock, it.Active, it.SortOrder, it.Flavour)
+		it.RewardDays, it.Stock, it.Active, it.SortOrder, it.Flavour,
+		it.Rarity, it.Featured, it.AvailableUntil)
 	return err
 }
 
@@ -68,10 +72,14 @@ func (r *PGStore) DeleteItem(ctx context.Context, id int) error {
 // stock > 0) means unlimited items always match and limited items only
 // match while units remain, so two concurrent buyers can't both claim
 // the last one. rows-affected = 0 means sold out.
+//
+// The CASE leaves an unlimited row at -1. It used to decrement those too, so
+// every sale walked an unlimited item further negative — the in-memory double
+// always skipped them, which is why no test saw it (migration 004).
 func (r *PGStore) ClaimStock(ctx context.Context, itemID int) (bool, error) {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE store.items
-		    SET stock = stock - 1
+		    SET stock = CASE WHEN stock < 0 THEN stock ELSE stock - 1 END
 		  WHERE id=$1 AND (stock < 0 OR stock > 0)`, itemID)
 	if err != nil {
 		return false, err
