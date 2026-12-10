@@ -51,6 +51,7 @@ var pageTmpl = template.Must(template.New("store").Funcs(template.FuncMap{
 	},
 	"rarities":    func() []Rarity { return Rarities },
 	"rarityLabel": rarityLabel,
+	"perks":       Perks,
 }).ParseFS(pageFS, "templates/*.html"))
 
 // page renders one fragment and hands it to the host for chrome.

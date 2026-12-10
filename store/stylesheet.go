@@ -87,11 +87,10 @@ const storeCSS = `
 .shop-art { max-width: 100%; }
 .shop-art--icon { width: 3rem; height: 3rem; color: var(--shop-tone); opacity: .9; }
 .shop-art--avatar .avatar { width: 76px; height: 76px; font-size: var(--fs-2xl, 1.6rem); }
-/* Big enough that a Legendary or Mythic name shows its motes on the card. */
-.shop-art--name .fx-preview { font-size: 1.65rem; display: block; max-width: 100%; white-space: nowrap;
-    /* Clipped for a long name, so the padding is the room the motes, flakes
-       and petals fly in: the weather effects reach ~.7em above the letters. */
-    overflow: hidden; text-overflow: ellipsis; padding: .8em .45em .55em; }
+/* Not clipped: the weather and mote effects draw up to ~1.2em above and below
+   the letters while they move, and a box that hid its overflow cut them off.
+   The card itself clips at its own border, so a very long name stops there. */
+.shop-art--name .fx-preview { font-size: 1.65rem; display: block; max-width: 100%; white-space: nowrap; overflow: visible; }
 .shop-art--ground { width: 100%; }
 .shop-art--ground .fx-ground { padding: 1.4rem .75rem; text-align: center; }
 
@@ -109,6 +108,39 @@ const storeCSS = `
 .shop-card--legendary .shop-card__art, .shop-card--mythic .shop-card__art { border-bottom-width: 4px; }
 .shop-card--mythic { border-color: color-mix(in srgb, #d68cff 35%, var(--shop-line)); }
 
+/* ---- perks on the card, while it is hovered or focused ----------------- */
+.shop-card__perks { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: center;
+                    gap: .3rem; padding: .75rem .9rem; background: rgba(10, 14, 20, .92); text-align: left;
+                    opacity: 0; transition: opacity .15s ease; pointer-events: none; }
+.shop-card:hover .shop-card__perks, .shop-card:focus-visible .shop-card__perks { opacity: 1; }
+.shop-card__perk { position: relative; padding-left: 1rem; font-size: var(--fs-2xs, .75rem); line-height: 1.3; color: var(--shop-text); }
+.shop-card__perk::before { content: ""; position: absolute; left: 0; top: .35em; width: .5rem; height: .28rem;
+                           border-left: 2px solid var(--shop-tone); border-bottom: 2px solid var(--shop-tone); transform: rotate(-45deg); }
+.shop-card__perk-more { font-size: var(--fs-3xs, .7rem); color: var(--shop-muted); padding-left: 1rem; }
+
+/* ---- compare all -------------------------------------------------------- */
+.shop__section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.shop__compare { font-size: var(--fs-xs, .85rem); white-space: nowrap; }
+.shop-compare { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 1fr); gap: 1rem;
+                overflow-x: auto; padding-bottom: .5rem; }
+.shop-compare__col { display: flex; flex-direction: column; gap: .75rem; padding: 0 0 .9rem;
+                     border: 1px solid var(--shop-line); border-top: 3px solid var(--shop-tone); border-radius: 12px;
+                     background: var(--shop-surface); overflow: hidden; }
+.shop-compare__head { display: grid; justify-items: center; gap: .3rem; padding-bottom: .25rem; color: var(--shop-text);
+                      text-decoration: none; text-align: center; }
+.shop-compare__head:hover { color: var(--shop-text); }
+.shop-compare__art { width: 100%; height: 110px; border-bottom: 0; }
+.shop-compare__name { font-weight: 700; font-size: var(--fs-lg, 1.1rem); }
+.shop-compare__prices { display: grid; gap: .25rem; padding: 0 .9rem; font-size: var(--fs-xs, .85rem); }
+.shop-compare__prices > span { display: flex; justify-content: space-between; gap: .5rem; }
+.shop-compare__prices strong { font-variant-numeric: tabular-nums; }
+.shop-compare__col .shop-perks { padding: 0 .9rem; margin: 0; flex: 1; align-content: start; }
+.shop-compare__go { margin: 0 .9rem; width: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+    .shop-card__perks { transition: none; }
+}
+
 /* ---- the buy panel ----------------------------------------------------- */
 .shop-panel { position: fixed; inset: 0; z-index: 1050; display: grid; place-items: center; padding: 1rem; }
 .shop-panel__scrim { position: absolute; inset: 0; background: rgba(4, 8, 14, .72); }
@@ -125,6 +157,18 @@ const storeCSS = `
 .shop-panel__meta { display: flex; flex-wrap: wrap; gap: .35rem .9rem; margin-bottom: .75rem;
                     color: var(--shop-muted); font-size: var(--fs-xs, .85rem); }
 .shop-panel__desc { margin: 0 0 .5rem; }
+/* The perk list: a tick per live perk, and "soon" ones set apart, muted and
+   labelled — listed so members see where a rank is going, never drawn as
+   something they get today. */
+.shop-perks { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .35rem; }
+.shop-perk { position: relative; padding-left: 1.4rem; line-height: 1.35; }
+.shop-perk::before { content: ""; position: absolute; left: .1rem; top: .3em; width: .8rem; height: .45rem;
+                     border-left: 2px solid var(--shop-tone); border-bottom: 2px solid var(--shop-tone); transform: rotate(-45deg); }
+.shop-perk--soon { color: var(--shop-muted); }
+.shop-perk--soon::before { width: .45rem; height: .45rem; top: .45em; left: .25rem; border: 1px solid var(--shop-muted);
+                           border-radius: 50%; transform: none; }
+.shop-perk__soon { margin-left: .35rem; padding: 0 .4rem; border: 1px solid var(--shop-line); border-radius: 999px;
+                   font-size: var(--fs-3xs, .7rem); white-space: nowrap; }
 .shop-panel__note { margin: 0 0 .5rem; color: var(--shop-muted); font-size: var(--fs-xs, .85rem); }
 .shop-panel__form { margin-top: 1rem; }
 .shop-panel__options { display: grid; gap: .5rem; margin-top: 1rem; }

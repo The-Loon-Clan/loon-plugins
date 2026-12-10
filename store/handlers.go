@@ -672,6 +672,9 @@ func validItem(it *Item) error {
 	if it.PointsCost <= 0 {
 		return errors.New("points cost must be positive")
 	}
+	if len([]rune(it.Description)) > maxDescription {
+		return fmt.Errorf("description is longer than %d characters", maxDescription)
+	}
 	if it.Rarity != "" && rarityRank(it.Rarity) == 0 {
 		return fmt.Errorf("unknown rarity %q", it.Rarity)
 	}

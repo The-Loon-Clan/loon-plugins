@@ -175,3 +175,51 @@ func TestStorePageDrawsDurationOptions(t *testing.T) {
 		}
 	}
 }
+
+// A "soon:" perk is listed, but apart and labelled: the panel must never draw
+// it among the things the member gets today.
+func TestPanelListsSoonPerksApart(t *testing.T) {
+	got := render(t, "store.html", shopData([]*Item{{ID: 1, Name: "Arashi", PointsCost: 45000,
+		RewardType: "rank", RewardRef: "5", RewardDays: 30, Active: true, Stock: -1,
+		Description: "5,000 downloads/day\nsoon: The Mythic forum"}}, 1, 0, nil, nil))
+	live := strings.Index(got, `<li class="shop-perk">5,000 downloads/day</li>`)
+	soon := strings.Index(got, `shop-perk--soon">The Mythic forum <span class="shop-perk__soon">Coming soon</span>`)
+	if live < 0 || soon < 0 {
+		t.Fatalf("perk list missing: live %d soon %d", live, soon)
+	}
+	if soon < live {
+		t.Error("a coming-soon perk is listed before the live ones")
+	}
+	// One plain line stays a sentence, not a one-item list.
+	plain := render(t, "store.html", shopData([]*Item{{ID: 2, Name: "Invite", PointsCost: 1,
+		RewardType: "invite", Active: true, Stock: -1, Description: "Invite a friend."}}, 2, 0, nil, nil))
+	if !strings.Contains(plain, `<p class="shop-panel__desc">Invite a friend.</p>`) || strings.Contains(plain, "shop-perks") {
+		t.Error("a one-line description was not drawn as plain text")
+	}
+}
+
+// The compare view draws a column per card with the full perk list, in the
+// card's rarity colour.
+func TestCompareViewRenders(t *testing.T) {
+	v := buildShop(rankRows(), shopQuery{Cat: "ranks", Compare: true}, time.Now(), "kanri",
+		func(*Item) *pluginapi.StoreItemTypeInfo { return nil }, func(string) map[string]bool { return nil })
+	got := render(t, "store.html", map[string]any{"Shop": v, "Balance": 0})
+	for _, want := range []string{
+		`class="shop-compare"`, "Back to cards",
+		`shop-compare__col shop-card--mythic"`,
+		"The Mythic forum", "Coming soon",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("compare view missing %q", want)
+		}
+	}
+	// The shelf: hover perks on the card, live ones only plus a count.
+	shelfHTML := render(t, "store.html", map[string]any{"Shop": buildShop(rankRows(), shopQuery{Cat: "ranks"}, time.Now(), "kanri",
+		func(*Item) *pluginapi.StoreItemTypeInfo { return nil }, func(string) map[string]bool { return nil }), "Balance": 0})
+	if !strings.Contains(shelfHTML, `<span class="shop-card__perk">150 downloads/day</span>`) || !strings.Contains(shelfHTML, "+1 coming soon") {
+		t.Error("the card's hover perk list is missing")
+	}
+	if !strings.Contains(shelfHTML, "Compare all") {
+		t.Error("the ranks shelf offers no Compare link")
+	}
+}

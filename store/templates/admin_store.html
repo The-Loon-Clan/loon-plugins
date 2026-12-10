@@ -68,7 +68,8 @@
                         <div class="row g-3 mb-3">
                             <div class="col-sm-6">
                                 <label class="form__label fs-sm">Description</label>
-                                <input aria-label="Description" type="text" name="description" class="form__input" maxlength="240" placeholder="Shown on the store card">
+                                <textarea aria-label="Description" name="description" class="form__input" rows="4" maxlength="1000"
+                                          placeholder="One perk per line. Start a line with soon: for a perk that is not live yet."></textarea>
                             </div>
                             <div class="col-sm-2">
                                 <label class="form__label fs-sm">Stock</label>
@@ -172,7 +173,8 @@
                                     </div>
                                     <div>
                                         <label class="fs-3xs">Description</label>
-                                        <input aria-label="Description" type="text" name="description" class="form__input" value="{{.Description}}" style="width:200px;">
+                                        <textarea aria-label="Description" name="description" class="form__input" rows="4" maxlength="1000" style="width:340px;"
+                                                  title="One perk per line; soon: marks one that is not live yet">{{.Description}}</textarea>
                                     </div>
                                     <div>
                                         <label class="fs-3xs">Cost</label>

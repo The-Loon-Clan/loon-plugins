@@ -75,10 +75,25 @@
 
             {{range $shop.Sections}}
             <section class="shop__section" aria-labelledby="shelf-{{.Key}}">
-                <h3 class="shop__section-title" id="shelf-{{.Key}}">{{.Label}} <span>{{len .Cards}} {{if eq (len .Cards) 1}}item{{else}}items{{end}}</span></h3>
+                <div class="shop__section-head">
+                    <h3 class="shop__section-title" id="shelf-{{.Key}}">{{.Label}} <span>{{len .Cards}} {{if eq (len .Cards) 1}}item{{else}}items{{end}}</span></h3>
+                    {{if .Comparable}}
+                    {{if $shop.Query.Compare}}<a class="shop__compare" href="{{.CardsHref}}">Back to cards</a>
+                    {{else}}<a class="shop__compare" href="{{.CompareHref}}">Compare all</a>{{end}}
+                    {{end}}
+                </div>
+                {{if and $shop.Query.Compare .Comparable}}
+                {{/* Side by side: every item's full perk list and prices in
+                     one row of columns, which is the question a shelf of
+                     cards cannot answer at a glance. */}}
+                <div class="shop-compare">
+                    {{range .Cards}}{{template "shop-compare-col" .}}{{end}}
+                </div>
+                {{else}}
                 <ul class="shop__grid">
                     {{range .Cards}}<li>{{template "shop-card" .}}</li>{{end}}
                 </ul>
+                {{end}}
             </section>
             {{else}}
             <div class="panelV2"><div class="panel__body text-muted">
@@ -108,7 +123,17 @@
                     {{if ge .Stock 0}}<span>{{.Stock}} left</span>{{end}}
                 </div>
                 {{if .Hidden}}<p class="notice notice--warning mb-2">Hidden — only admins can see this. Tick Active at /admin/store to open it to members.</p>{{end}}
-                {{if .Description}}<p class="shop-panel__desc">{{.Description}}</p>{{end}}
+                {{/* One perk per line; "soon:" lines are listed apart and
+                     labelled, never drawn as delivered (Perks in models.go). */}}
+                {{with perks .Description}}
+                {{if eq (len .) 1}}{{with index . 0}}{{if not .Soon}}<p class="shop-panel__desc">{{.Text}}</p>{{end}}{{end}}{{end}}
+                {{if or (gt (len .) 1) (index . 0).Soon}}
+                <ul class="shop-perks">
+                    {{range .}}{{if not .Soon}}<li class="shop-perk">{{.Text}}</li>{{end}}{{end}}
+                    {{range .}}{{if .Soon}}<li class="shop-perk shop-perk--soon">{{.Text}} <span class="shop-perk__soon">Coming soon</span></li>{{end}}{{end}}
+                </ul>
+                {{end}}
+                {{end}}
                 {{if .Note}}<p class="shop-panel__note">{{.Note}}</p>{{end}}
                 {{if .Options}}<p class="shop-panel__note">{{if eq .RewardType "rank"}}Grants the rank for the time you choose. Buying again adds to what you have left.{{else}}Yours for the time you choose. Buying again adds to what you have left.{{end}}</p>
                 {{else if eq .RewardType "rank"}}<p class="shop-panel__note">Grants a rank{{if .Days}} for {{.Days}} days{{end}}.</p>
@@ -194,6 +219,16 @@
 {{define "shop-card"}}
 <a class="shop-card{{if .Rarity}} shop-card--{{.Rarity}}{{end}}{{if .Owned}} shop-card--owned{{end}}" href="{{.Href}}">
     <span class="shop-card__art">
+        {{/* The perks, over the art, while the card is hovered or focused:
+             browsing a shelf answers "what does this give me" without
+             opening every panel. Live perks only, and a count of the rest. */}}
+        {{if gt (len .Perks) 1}}
+        <span class="shop-card__perks" aria-hidden="true">
+            {{range $i, $p := .LivePerks}}{{if lt $i 4}}<span class="shop-card__perk">{{$p.Text}}</span>{{end}}{{end}}
+            {{if gt (len .LivePerks) 4}}<span class="shop-card__perk-more">+{{len (slice .LivePerks 4)}} more</span>{{end}}
+            {{if .SoonPerks}}<span class="shop-card__perk-more">+{{.SoonPerks}} coming soon</span>{{end}}
+        </span>
+        {{end}}
         {{if .LastDay}}<span class="shop-card__badge">Until {{day .LastDay}}</span>
         {{else if ge .Stock 0}}<span class="shop-card__badge">{{if .InStock}}{{.Stock}} left{{else}}Sold out{{end}}</span>{{end}}
         {{if .Hidden}}<span class="shop-card__badge shop-card__badge--hidden">Hidden</span>{{end}}
@@ -231,4 +266,25 @@
 {{else}}
     <svg class="icon shop-art shop-art--icon" aria-hidden="true"><use href="#{{.Icon}}"></use></svg>
 {{end}}
+{{end}}
+
+{{/* One column of the compare view. */}}
+{{define "shop-compare-col"}}
+<div class="shop-compare__col{{if .Rarity}} shop-card--{{.Rarity}}{{end}}">
+    <a class="shop-compare__head" href="{{.Href}}">
+        <span class="shop-card__art shop-compare__art">{{template "shop-art" .}}</span>
+        <span class="shop-compare__name">{{.Name}}</span>
+        {{if .Rarity}}<span class="shop-rarity shop-rarity--{{.Rarity}}">{{rarityLabel .Rarity}}</span>{{end}}
+    </a>
+    <div class="shop-compare__prices">
+        {{if .Options}}{{range .Options}}<span><span>{{.Label}}</span><strong>{{points .Cost}} pts</strong></span>{{end}}
+        {{else if .VariableCost}}<span><span>Price</span><strong>You choose</strong></span>
+        {{else}}<span><span>Price</span><strong>{{points .Cost}} pts</strong></span>{{end}}
+    </div>
+    <ul class="shop-perks">
+        {{range .Perks}}{{if not .Soon}}<li class="shop-perk">{{.Text}}</li>{{end}}{{end}}
+        {{range .Perks}}{{if .Soon}}<li class="shop-perk shop-perk--soon">{{.Text}} <span class="shop-perk__soon">Coming soon</span></li>{{end}}{{end}}
+    </ul>
+    <a class="button button--primary button--sm button--block shop-compare__go" href="{{.Href}}">{{if .Owned}}View{{else}}Choose{{end}}</a>
+</div>
 {{end}}

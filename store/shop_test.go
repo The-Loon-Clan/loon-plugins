@@ -417,3 +417,65 @@ func TestDurationLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestPerksReadsOnePerLineAndMarksSoon(t *testing.T) {
+	got := Perks("150 downloads/day\n\n  Start private messages  \nSOON: Duration badge\nsoon:\n")
+	want := []Perk{{Text: "150 downloads/day"}, {Text: "Start private messages"}, {Text: "Duration badge", Soon: true}}
+	if len(got) != len(want) {
+		t.Fatalf("perks = %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("perk %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if len(Perks("")) != 0 || len(Perks("  \n ")) != 0 {
+		t.Error("an empty description produced perks")
+	}
+}
+
+func TestValidItemBoundsTheDescription(t *testing.T) {
+	it := rankItem()
+	it.Description = strings.Repeat("x", maxDescription+1)
+	if err := validItem(it); err == nil {
+		t.Error("an oversize description was accepted")
+	}
+}
+
+func rankRows() []*Item {
+	return []*Item{
+		{ID: 1, Name: "Kirisame", PointsCost: 5000, RewardType: "rank", RewardRef: "2", RewardDays: 30, Stock: -1, Active: true,
+			Rarity: "common", Description: "150 downloads/day\nStart private messages\nsoon: Duration badge"},
+		{ID: 2, Name: "Arashi", PointsCost: 45000, RewardType: "rank", RewardRef: "5", RewardDays: 30, Stock: -1, Active: true,
+			Rarity: "mythic", Description: "5,000 downloads/day\nStart private messages\nsoon: The Mythic forum"},
+		{ID: 3, Name: "Invite", PointsCost: 50000, RewardType: "invite", Stock: -1, Active: true, Description: "Invite a friend."},
+	}
+}
+
+// A section offers Compare only when two of its cards list perks, and the
+// links keep the rest of the view.
+func TestCompareIsOfferedWhereItSaysSomething(t *testing.T) {
+	v := shelf(rankRows(), shopQuery{Sort: "price-asc"}, nil, nil)
+	var ranks, invites *shopSection
+	for i := range v.Sections {
+		switch v.Sections[i].Label {
+		case "Ranks":
+			ranks = &v.Sections[i]
+		case "Invites":
+			invites = &v.Sections[i]
+		}
+	}
+	if ranks == nil || !ranks.Comparable {
+		t.Fatalf("ranks section not comparable: %+v", ranks)
+	}
+	if invites == nil || invites.Comparable {
+		t.Error("a section with one plain item offered Compare")
+	}
+	if ranks.CompareHref != "/store?cat=ranks&sort=price-asc&view=compare" || ranks.CardsHref != "/store?cat=ranks&sort=price-asc" {
+		t.Errorf("compare links = %q / %q", ranks.CompareHref, ranks.CardsHref)
+	}
+	q := readShopQuery(testContext(http.MethodGet, "/store?cat=ranks&view=compare", nil))
+	if !q.Compare {
+		t.Error("?view=compare was not read")
+	}
+}

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"strings"
 	"time"
 
 	"github.com/the-loon-clan/loon-plugins/pluginapi"
@@ -141,6 +142,44 @@ var Rarities = []Rarity{
 	{Key: "rare", Label: "Rare"},
 	{Key: "legendary", Label: "Legendary"},
 	{Key: "mythic", Label: "Mythic"},
+}
+
+// Perk is one line of an item's description, as the buy panel lists it.
+type Perk struct {
+	Text string
+	// Soon marks a perk that is not live yet ("soon:" in the description).
+	// It is listed — the operator wants members to see where a rank is going —
+	// but drawn apart and labelled, so the panel never sells it as delivered.
+	// The donate page once listed eight perks and delivered none; this is the
+	// rule that came out of that.
+	Soon bool
+}
+
+// soonPrefix starts a description line for a perk that is not live yet.
+const soonPrefix = "soon:"
+
+// maxDescription bounds an item's description: a perk list, not an essay.
+const maxDescription = 1000
+
+// Perks reads a description as a perk list: one perk per non-empty line, a
+// leading "soon:" marking one that is not live. A one-line description is a
+// one-item list; the template draws that as plain text.
+func Perks(desc string) []Perk {
+	var out []Perk
+	for _, line := range strings.Split(desc, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		p := Perk{Text: line}
+		if len(line) >= len(soonPrefix) && strings.EqualFold(line[:len(soonPrefix)], soonPrefix) {
+			p.Text, p.Soon = strings.TrimSpace(line[len(soonPrefix):]), true
+		}
+		if p.Text != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // rarityLabel is a tier's display word, empty for no tier.

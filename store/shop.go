@@ -43,7 +43,14 @@ type shopCard struct {
 	Rarity       string
 	Days         int
 	RewardType   string
+	RewardRef    string
 	Featured     bool
+	// Perks is the description read as a perk list (Perks in models.go);
+	// LivePerks the ones delivered today and SoonPerks how many are not. The
+	// card shows the live ones on hover, the panel and the compare view all.
+	Perks     []Perk
+	LivePerks []Perk
+	SoonPerks int
 	// Owned: the member holds it. Rebuy: they hold it but it is timed, so
 	// buying again extends it rather than buying nothing.
 	Owned bool
@@ -121,6 +128,11 @@ type shopCategory struct {
 type shopSection struct {
 	Key, Label string
 	Cards      []*shopCard
+	// Comparable: at least two cards here list perks, so a side-by-side
+	// view says something a shelf cannot. CompareHref opens it, CardsHref
+	// returns to the shelf.
+	Comparable             bool
+	CompareHref, CardsHref string
 }
 
 // shopSort is one choice in the order dropdown.
@@ -168,10 +180,12 @@ type shopQuery struct {
 	Sort      string
 	HideOwned bool
 	Open      int
+	// Compare draws each section as columns of full perk lists (?view=compare).
+	Compare bool
 }
 
 func readShopQuery(c *gin.Context) shopQuery {
-	q := shopQuery{HideOwned: c.Query("hide") == "owned"}
+	q := shopQuery{HideOwned: c.Query("hide") == "owned", Compare: c.Query("view") == "compare"}
 	if k := c.Query("cat"); keyRe.MatchString(k) {
 		q.Cat = k
 	}
@@ -196,6 +210,9 @@ func (q shopQuery) href(cat string, item int) string {
 	}
 	if q.HideOwned {
 		v.Set("hide", "owned")
+	}
+	if q.Compare {
+		v.Set("view", "compare")
 	}
 	if item > 0 {
 		v.Set("item", strconv.Itoa(item))
@@ -234,7 +251,7 @@ func buildShop(items []*Item, q shopQuery, now time.Time, viewer string,
 		card := &shopCard{
 			ID: it.ID, Name: it.Name, Description: it.Description,
 			Cost: it.PointsCost, Rarity: it.Rarity, Days: it.RewardDays,
-			RewardType: it.RewardType, Featured: it.Featured,
+			RewardType: it.RewardType, RewardRef: it.RewardRef, Featured: it.Featured,
 			Stock: it.Stock, InStock: it.InStock(),
 			Icon: it.Icon(), Category: builtinCategory(it.RewardType),
 			order: i, createdAt: it.CreatedAt,
@@ -247,6 +264,14 @@ func buildShop(items []*Item, q shopQuery, now time.Time, viewer string,
 		if it.AvailableUntil != nil {
 			last := it.AvailableUntil.Add(-time.Nanosecond)
 			card.LastDay = &last
+		}
+		card.Perks = Perks(it.Description)
+		for _, p := range card.Perks {
+			if p.Soon {
+				card.SoonPerks++
+			} else {
+				card.LivePerks = append(card.LivePerks, p)
+			}
 		}
 		if info := describe(it); info != nil {
 			card.Widget = info
@@ -357,6 +382,19 @@ func buildShop(items []*Item, q shopQuery, now time.Time, viewer string,
 		}
 	}
 	v.CloseHref = q.href(q.Cat, 0)
+	for i := range v.Sections {
+		s := &v.Sections[i]
+		listed := 0
+		for _, c := range s.Cards {
+			if len(c.Perks) > 1 {
+				listed++
+			}
+		}
+		s.Comparable = listed >= 2
+		on, off := q, q
+		on.Compare, off.Compare = true, false
+		s.CompareHref, s.CardsHref = on.href(s.Key, 0), off.href(s.Key, 0)
+	}
 	return v
 }
 
