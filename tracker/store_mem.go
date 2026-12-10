@@ -111,6 +111,9 @@ func (m *MemStore) UpsertTorrent(ctx context.Context, t *Torrent) error {
 		if existing.NzbID == nil {
 			existing.NzbID = t.NzbID
 		}
+		if len(existing.PublicTrackers) == 0 {
+			existing.PublicTrackers = t.PublicTrackers
+		}
 		return nil
 	}
 	cp := *t

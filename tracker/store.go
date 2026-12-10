@@ -24,6 +24,11 @@ type Torrent struct {
 	Seeders     int       `db:"seeders"`
 	Leechers    int       `db:"leechers"`
 	Snatches    int       `db:"snatches"`
+
+	// PublicTrackers is the announce-list of an IMPORTED public torrent, as
+	// JSON ([][]string), and empty for one this tracker made. See migration
+	// 004 and BuildForUserPublic.
+	PublicTrackers []byte `db:"public_trackers"`
 }
 
 // UserStat is one member's counters against one torrent.

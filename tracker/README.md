@@ -35,7 +35,7 @@ pinned by goldens in `wire_golden_test.go` (announce/scrape bodies) and
 | `GET /tracker` | member + `tracker.access` | The torrent listing, titled **Torrents** — the name the site nav has always used for it. Just the list: the viewer's own uploaded/downloaded/ratio tiles moved off it to `/tracker/my`, which one quiet link reaches, because a member opening a torrent list came to find a torrent. |
 | `GET /tracker/my` | member + `tracker.access` | Per-torrent counters, announce URL, rotate button. |
 | `GET /tracker/t/:info_hash` | member + `tracker.access` | **One torrent's own page** — facts, the `.torrent`, the info-hash, the release cross-link, and every promotion ever cast on it. A static `/t/` prefix so it cannot collide with `/my` or `/download` in Gin's tree. Reached from the list's torrent name. |
-| `GET /tracker/download/:info_hash` | member + `tracker.access` | Splices the member's passkey into the announce URL; `info_bytes` are spliced **unchanged**. |
+| `GET /tracker/download/:info_hash` | member + `tracker.access` | Splices the member's passkey into the announce URL; `info_bytes` are spliced **unchanged**. An **imported public** torrent keeps its public trackers after ours in `announce-list` and is never marked private (see Data). |
 | `POST /tracker/passkey/rotate` | member + `tracker.access` | Returns the new key with a warning: rotating invalidates every `.torrent` already downloaded. |
 | `GET /admin/p/tracker` | `RoleAdmin` (host admin gate) | One page — torrents plus every member's accounting. Admin, not mod, since 2026-12-09: it names every member with their ratio, and on a host that gives the tracker to one group, staff outside it should not be reading testers' figures. |
 
@@ -57,13 +57,24 @@ would be a lie and they would loop.
 **Processes:** `web`, `api`. Both, because the host registered announce/scrape on
 both and a client hits whichever hostname is in its `.torrent`. The `api` process
 serves only the machine-facing pair — no templates, no session.
+Also `worker`, for one thing only: Provision registers `tracker.import` there
+(the host's fetch job runs on the worker) and returns before any route, job,
+widget or `Start` wiring.
 
 ## Data
 
 Owns three tables in its own `tracker` schema (migration `001_init.sql`):
 
 - `torrents` — the catalogue, including `info_bytes` (the raw torrent) and cached
-  `seeders`/`leechers`/`snatches`.
+  `seeders`/`leechers`/`snatches`. `public_trackers` (migration 004) is the
+  BEP-12 tier list of an **imported public** torrent, NULL for one this tracker
+  made. Its presence decides the download shape: made here → our announce URL
+  alone plus `private=1`; imported → ours as the first tier, the public tiers
+  after it, no private flag. `private` lives inside the info dict, so setting it
+  on a public torrent would change its hash and fork the member off the public
+  swarm. Consequence worth knowing: a member's client reports ONE uploaded total
+  per session, so on an imported torrent their figures include what they sent
+  to public peers too.
 - `passkeys` — one per member, `UNIQUE` across members because an announce carries
   nothing else to say who it is from. `rotated_at` is stamped only when the key
   actually changes.
@@ -143,6 +154,8 @@ not there is indistinguishable from one that is broken.
   | `tracker.credit` | `pluginapi.TrackerCredit` | Selling transfer credit — the points store's "1.0 GB Uploaded". Credit is bookkeeping in its own table, so buying upload does not invent a torrent nobody seeded. |
   | `tracker.mirrors` | `pluginapi.TorrentMirrors` | **Read:** which of these release ids the tracker also carries. Batched, because the caller is a listing with fifty rows and the per-row question would be fifty round trips for a badge. Ids with no torrent are ABSENT from the map — 0 seeders is a dead torrent and must not read the same as no torrent. |
   | `tracker.mirror.make` | `pluginapi.TorrentMirrorMaker` | **Write:** turn a release into a torrent. Idempotent — it is reachable from a button, so a second click finds the first torrent. |
+  | `tracker.import` | `pluginapi.TorrentImporter` | **Write:** store a release's REAL public `.torrent`, fetched by the host. Refused (`pluginapi.ErrTorrentRefused`) when the bytes do not parse, hash to anything but the release's info hash, describe no data, or carry `private=1` — another tracker's private torrent is not ours to republish. Keeps the public tracker list (`public_trackers`, migration 004). |
+  | `tracker.release.torrent` | `pluginapi.ReleaseTorrentFunc` | **Read, per viewer:** the torrent a release page may offer this member, or nothing. The entitlement check is this plugin's own `Gate`, so a host cannot show the button to someone the download route refuses; "no access" and "no torrent" are indistinguishable to the caller. |
 
   Both mirror structs carry `Href`, filled from `TorrentPath`: the route is this
   plugin's to own and to move, so a foreign page links without hardcoding

@@ -86,11 +86,12 @@ func (m mirrorReader) Mirror(ctx context.Context, req pluginapi.MirrorRequest) (
 // and the write cannot describe the same torrent differently.
 func toMirror(t *Torrent) pluginapi.TorrentMirror {
 	return pluginapi.TorrentMirror{
-		InfoHash: t.InfoHash,
-		Name:     t.Name,
-		Href:     TorrentPath(t.InfoHash),
-		Seeders:  t.Seeders,
-		Leechers: t.Leechers,
+		InfoHash:     t.InfoHash,
+		Name:         t.Name,
+		Href:         TorrentPath(t.InfoHash),
+		DownloadHref: DownloadPath(t.InfoHash),
+		Seeders:      t.Seeders,
+		Leechers:     t.Leechers,
 	}
 }
 

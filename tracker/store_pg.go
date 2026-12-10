@@ -94,7 +94,8 @@ func (s *PGStore) Passkey(ctx context.Context, userID int64) (string, bool, erro
 // ── The catalogue ───────────────────────────────────────────────────────────
 
 const torrentCols = `info_hash, name, size, piece_length, file_count, files_json,
-	info_bytes, uploaded_by, nzb_id, added_at, seeders, leechers, snatches`
+	info_bytes, uploaded_by, nzb_id, added_at, seeders, leechers, snatches,
+	public_trackers`
 
 func (s *PGStore) UpsertTorrent(ctx context.Context, t *Torrent) error {
 	// info_bytes and the shape fields are NOT updated on conflict.
@@ -105,18 +106,29 @@ func (s *PGStore) UpsertTorrent(ctx context.Context, t *Torrent) error {
 	// an attack. The mutable fields are the ones about how it got here.
 	err := s.exec(ctx, `
 		INSERT INTO torrents
-			(info_hash, name, size, piece_length, file_count, files_json, info_bytes, uploaded_by, nzb_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+			(info_hash, name, size, piece_length, file_count, files_json, info_bytes, uploaded_by, nzb_id,
+			 public_trackers)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
 		ON CONFLICT (info_hash) DO UPDATE SET
-			name        = EXCLUDED.name,
-			uploaded_by = COALESCE(torrents.uploaded_by, EXCLUDED.uploaded_by),
-			nzb_id      = COALESCE(torrents.nzb_id, EXCLUDED.nzb_id)`,
+			name            = EXCLUDED.name,
+			uploaded_by     = COALESCE(torrents.uploaded_by, EXCLUDED.uploaded_by),
+			nzb_id          = COALESCE(torrents.nzb_id, EXCLUDED.nzb_id),
+			public_trackers = COALESCE(torrents.public_trackers, EXCLUDED.public_trackers)`,
 		t.InfoHash, t.Name, t.Size, t.PieceLength, t.FileCount, t.FilesJSON,
-		t.InfoBytes, t.UploadedBy, t.NzbID)
+		t.InfoBytes, t.UploadedBy, t.NzbID, nullJSON(t.PublicTrackers))
 	if err != nil {
 		return fmt.Errorf("upsert torrent: %w", err)
 	}
 	return nil
+}
+
+// nullJSON binds an empty JSONB value as SQL NULL rather than as the empty
+// string, which Postgres would refuse as invalid JSON.
+func nullJSON(b []byte) any {
+	if len(b) == 0 {
+		return nil
+	}
+	return b
 }
 
 func (s *PGStore) Torrent(ctx context.Context, infoHash string) (*Torrent, error) {

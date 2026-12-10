@@ -37,6 +37,12 @@ type TorrentMirror struct {
 	// Empty means "no page to send anybody to", and a caller then renders the
 	// mirror as a fact rather than as a link.
 	Href string
+	// DownloadHref is where the .torrent itself is served, with the viewer's
+	// passkey baked in at request time. Filled by the tracker for the same
+	// reason as Href. A member without tracker access is refused there, so a
+	// caller still decides whether to show it — ReleaseTorrentFunc is the
+	// read that answers both questions at once.
+	DownloadHref string
 	// Seeders and Leechers are the denormalised swarm counts as of the last
 	// announce sweep. Zero seeders is a real answer — a dead torrent — and is
 	// why a caller must distinguish "no mirror" (no map entry) from "a mirror

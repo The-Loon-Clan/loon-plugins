@@ -85,7 +85,10 @@ func (p *Plugin) Metadata() core.Metadata {
 		// torrent client hits whichever hostname is in its .torrent. Dropping one
 		// would break every client pointed at it, with nothing on the site saying
 		// so — the failure surfaces only in the client.
-		Processes: []string{"web", "api"},
+		//
+		// And worker, for one thing only: the importer the host's torrent
+		// fetch job calls. Provision stops there on that process.
+		Processes: []string{"web", "api", "worker"},
 		// The tracker half, by definition. Without this the announce and
 		// scrape endpoints mount, passkeys get minted and ratio accounting
 		// starts the moment the process is reachable — on a site with no
@@ -195,6 +198,23 @@ func (p *Plugin) Provision(c *core.Core) error {
 		return fmt.Errorf("tracker: register mirror maker: %w", err)
 	}
 
+	// Imported public torrents (public.go): the host's fetch job hands over a
+	// release's real .torrent, and a release page asks whether its viewer may
+	// download it. Same running-tracker condition as the mirror seams.
+	if err := c.Register(pluginapi.TorrentImporterName, pluginapi.TorrentImporter(importer{pg})); err != nil {
+		return fmt.Errorf("tracker: register importer: %w", err)
+	}
+	if err := c.Register(pluginapi.ReleaseTorrentName, releaseTorrent(pg, NewGate(c))); err != nil {
+		return fmt.Errorf("tracker: register release torrent: %w", err)
+	}
+
+	// The worker runs the host's fetch job, so it needs the importer above —
+	// and nothing below: no cheat sweep (web already runs it), no widgets, no
+	// routes. The worker has no engine to mount them on.
+	if c.Process == "worker" {
+		return nil
+	}
+
 	// Cheat detection (cheat_job.go). Registered even when the rules are off:
 	// the sampling still runs so that switching detection on starts working at
 	// the next sweep rather than the one after, and an operator can see the job
@@ -279,6 +299,11 @@ func (p *Plugin) requireEntitled(gc *gin.Context) {
 
 func (p *Plugin) Start(ctx context.Context) error {
 	p.ctx = ctx
+	// The worker leg exists only for the importer Provision registered there;
+	// none of the announce-side wiring below belongs to it.
+	if p.core != nil && p.core.Process == "worker" {
+		return nil
+	}
 	// The user-multiplier system, folded into Credit best-of with the
 	// installed multiplier (perks' slot). One resolve per dimension per
 	// announce; sources that error are no-opinion, so an announce never

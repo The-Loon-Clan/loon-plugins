@@ -149,7 +149,7 @@ func (h *Handlers) Download(c *gin.Context) {
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	blob := BuildForUser(t.InfoBytes, h.announceURL(pk))
+	blob := buildDownload(t, h.announceURL(pk))
 	c.Header("Content-Disposition",
 		fmt.Sprintf(`attachment; filename="%s.torrent"`, sanitizeFilename(t.Name)))
 	c.Data(http.StatusOK, "application/x-bittorrent", blob)

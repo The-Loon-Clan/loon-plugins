@@ -1,0 +1,12 @@
+-- The public trackers a torrent was published with, for torrents IMPORTED from
+-- a public source (pluginapi.TorrentImporter) rather than built or uploaded.
+--
+-- A JSON array of tiers, each an array of announce URLs, as BEP-12's
+-- announce-list. NULL for every torrent this tracker made itself: those are
+-- served with our announce URL alone and the private flag, as before.
+--
+-- Kept because the download for an imported torrent ADDS our tracker to the
+-- list rather than replacing it. The torrent is public and its swarm lives on
+-- those trackers; a member's client that could only reach ours would see the
+-- handful of members on it and nobody else.
+ALTER TABLE torrents ADD COLUMN IF NOT EXISTS public_trackers JSONB NULL;

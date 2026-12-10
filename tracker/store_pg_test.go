@@ -376,3 +376,39 @@ func mustStore(t *testing.T) *PGStore {
 	s, _ := pgStore(t)
 	return s
 }
+
+// public_trackers round-trips as JSONB, an empty value binds as NULL (so the
+// torrents the tracker made itself keep the private download shape), and a
+// later upsert without a list does not erase one already stored.
+func TestPGPublicTrackersRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	s := mustStore(t)
+	seedTorrent(t, s, ih1, "Own torrent")
+	got, err := s.Torrent(ctx, ih1)
+	if err != nil || got == nil {
+		t.Fatalf("read own: %v", err)
+	}
+	if len(got.PublicTrackers) != 0 {
+		t.Fatalf("own torrent has public_trackers %q, want NULL", got.PublicTrackers)
+	}
+
+	const ih2 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	list := []byte(`[["udp://open.stealth.si:80/announce"]]`)
+	if err := s.UpsertTorrent(ctx, &Torrent{
+		InfoHash: ih2, Name: "Imported", Size: 1, InfoBytes: []byte("x"), PublicTrackers: list,
+	}); err != nil {
+		t.Fatalf("upsert imported: %v", err)
+	}
+	if err := s.UpsertTorrent(ctx, &Torrent{
+		InfoHash: ih2, Name: "Imported", Size: 1, InfoBytes: []byte("x"),
+	}); err != nil {
+		t.Fatalf("re-upsert without list: %v", err)
+	}
+	got, err = s.Torrent(ctx, ih2)
+	if err != nil || got == nil {
+		t.Fatalf("read imported: %v", err)
+	}
+	if string(got.PublicTrackers) != `[["udp://open.stealth.si:80/announce"]]` {
+		t.Fatalf("public_trackers = %q", got.PublicTrackers)
+	}
+}
