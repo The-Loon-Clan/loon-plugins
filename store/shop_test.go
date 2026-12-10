@@ -353,3 +353,67 @@ func TestInactiveItemsAreAnAdminPreview(t *testing.T) {
 		t.Error("an anonymous viewer is a previewer")
 	}
 }
+
+// A rank sold for a month and for a year is ONE card with two buttons, its
+// face taken from the month, its price the cheapest, and the year's saving
+// worked out per day.
+func TestDurationsOfOneRewardShareACard(t *testing.T) {
+	items := []*Item{
+		{ID: 1, Name: "Kirisame", PointsCost: 5000, RewardType: "rank", RewardRef: "2", RewardDays: 30,
+			Stock: -1, Active: true, Rarity: "common"},
+		{ID: 2, Name: "Kirisame (year)", PointsCost: 50000, RewardType: "rank", RewardRef: "2", RewardDays: 365,
+			Stock: -1, Active: true},
+		{ID: 3, Name: "Shigure", PointsCost: 10000, RewardType: "rank", RewardRef: "3", RewardDays: 30,
+			Stock: -1, Active: true},
+		// Same reward, same length: two items, not two durations of one.
+		{ID: 4, Name: "Invite", PointsCost: 50000, RewardType: "invite", RewardRef: "1", RewardDays: 30, Stock: -1, Active: true},
+		{ID: 5, Name: "Invite again", PointsCost: 60000, RewardType: "invite", RewardRef: "1", RewardDays: 30, Stock: -1, Active: true},
+	}
+	v := shelf(items, shopQuery{Open: 2}, nil, nil)
+	if v.Categories[0].Count != 4 {
+		t.Fatalf("cards = %d, want 4 (the two Kirisame rows on one card)", v.Categories[0].Count)
+	}
+	var kiri *shopCard
+	for _, s := range v.Sections {
+		for _, c := range s.Cards {
+			if c.ID == 1 {
+				kiri = c
+			}
+		}
+	}
+	if kiri == nil || kiri.Name != "Kirisame" || kiri.Rarity != "common" || kiri.Cost != 5000 {
+		t.Fatalf("merged card = %+v, want the month's face and price", kiri)
+	}
+	if len(kiri.Options) != 2 || kiri.Options[0].Label() != "1 month" || kiri.Options[1].Label() != "12 months" {
+		t.Fatalf("options = %+v", kiri.Options)
+	}
+	// 50000/365 per day against 5000/30: 17.8% cheaper, rounded down.
+	if kiri.Options[0].Saving != 0 || kiri.Options[1].Saving != 17 {
+		t.Errorf("savings = %d, %d; want 0 and 17", kiri.Options[0].Saving, kiri.Options[1].Saving)
+	}
+	if v.Open == nil || v.Open.ID != 1 {
+		t.Error("?item= with the YEAR's id did not open the merged card")
+	}
+}
+
+// A type with a buy control stays one card per row: a merged card could show
+// only one row's fields.
+func TestRowsWithABuyControlAreNotMerged(t *testing.T) {
+	info := (&fakeItemType{}).Describe(context.Background(), "x")
+	items := []*Item{
+		{ID: 1, Name: "Give", PointsCost: 1, RewardType: "charity", RewardRef: "x", RewardDays: 30, Stock: -1, Active: true},
+		{ID: 2, Name: "Give more", PointsCost: 1, RewardType: "charity", RewardRef: "x", RewardDays: 365, Stock: -1, Active: true},
+	}
+	v := shelf(items, shopQuery{}, map[int]*pluginapi.StoreItemTypeInfo{1: &info, 2: &info}, nil)
+	if v.Categories[0].Count != 2 {
+		t.Errorf("cards = %d, want 2", v.Categories[0].Count)
+	}
+}
+
+func TestDurationLabels(t *testing.T) {
+	for days, want := range map[int]string{30: "1 month", 31: "1 month", 365: "12 months", 90: "3 months", 1: "1 day", 7: "7 days"} {
+		if got := (shopOption{Days: days}).Label(); got != want {
+			t.Errorf("%d days = %q, want %q", days, got, want)
+		}
+	}
+}

@@ -110,10 +110,33 @@
                 {{if .Hidden}}<p class="notice notice--warning mb-2">Hidden — only admins can see this. Tick Active at /admin/store to open it to members.</p>{{end}}
                 {{if .Description}}<p class="shop-panel__desc">{{.Description}}</p>{{end}}
                 {{if .Note}}<p class="shop-panel__note">{{.Note}}</p>{{end}}
-                {{if eq .RewardType "rank"}}<p class="shop-panel__note">Grants a rank{{if .Days}} for {{.Days}} days{{end}}.</p>
+                {{if .Options}}<p class="shop-panel__note">{{if eq .RewardType "rank"}}Grants the rank for the time you choose. Buying again adds to what you have left.{{else}}Yours for the time you choose. Buying again adds to what you have left.{{end}}</p>
+                {{else if eq .RewardType "rank"}}<p class="shop-panel__note">Grants a rank{{if .Days}} for {{.Days}} days{{end}}.</p>
                 {{else if and .Widget .Days}}<p class="shop-panel__note">Yours for {{.Days}} days.</p>{{end}}
 
-                {{if and .Owned (not .Rebuy)}}
+                {{if .Options}}
+                {{/* One form per duration: each is its own catalogue row, so
+                     each posts to its own buy route — the card only gathers
+                     them. */}}
+                <div class="shop-panel__options">
+                    {{range .Options}}
+                    <form method="POST" action="/store/buy/{{.ID}}" class="shop-option">
+                        <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                        {{with $shop.Query.Cat}}<input type="hidden" name="cat" value="{{.}}">{{end}}
+                        <span class="shop-option__what">
+                            <strong>{{.Label}}</strong>
+                            {{if .Saving}}<span class="shop-option__save">save {{.Saving}}%</span>{{end}}
+                            {{if .Hidden}}<span class="shop-option__hidden">Hidden</span>{{end}}
+                        </span>
+                        <button type="submit" class="button button--primary button--sm"
+                                {{if or (not .InStock) (gt .Cost $.Balance)}}disabled{{end}}>
+                            {{if not .InStock}}Sold out{{else}}{{points .Cost}} pts{{end}}
+                        </button>
+                    </form>
+                    {{end}}
+                </div>
+                {{if gt .Cost $.Balance}}<p class="shop-panel__short mt-2 mb-0">You have {{points $.Balance}} pts.</p>{{end}}
+                {{else if and .Owned (not .Rebuy)}}
                 <p class="notice notice--success mb-0">You own this.</p>
                 {{else}}
                 <form method="POST" action="/store/buy/{{.ID}}" class="shop-panel__form">
@@ -182,6 +205,7 @@
             {{if .Rarity}}<span class="shop-rarity shop-rarity--{{.Rarity}}">{{rarityLabel .Rarity}}</span>{{else}}<span></span>{{end}}
             {{if .Owned}}<span class="shop-card__owned">Owned</span>
             {{else if .VariableCost}}<span class="shop-card__price">You choose</span>
+            {{else if .Options}}<span class="shop-card__price">from {{points .Cost}} pts</span>
             {{else}}<span class="shop-card__price">{{points .Cost}} pts</span>{{end}}
         </span>
     </span>

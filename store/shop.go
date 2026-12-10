@@ -65,6 +65,45 @@ type shopCard struct {
 
 	order     int
 	createdAt time.Time
+	groupKey  string
+
+	// Options are the durations this card sells, shortest first, when the
+	// catalogue carries the same reward in more than one length — a rank for
+	// a month and for a year. Nil for an ordinary single-item card. Each is a
+	// real catalogue row with its own id, price and stock, so buying one is
+	// the ordinary buy path; the card only gathers them.
+	Options []shopOption
+}
+
+// shopOption is one duration on a card that sells several.
+type shopOption struct {
+	ID      int
+	Days    int
+	Cost    int
+	InStock bool
+	Hidden  bool
+	// Saving is the percentage off this option's per-day price against the
+	// shortest one, 0 when it saves nothing. Rounded down, so the card never
+	// promises more than the arithmetic gives.
+	Saving int
+}
+
+// Label names a duration the way a member reads it: "1 month", "12 months".
+// Catalogue rows say days, and 30 and 365 are what an operator types for
+// those; anything else is said in days rather than rounded into a month it
+// is not.
+func (o shopOption) Label() string {
+	switch {
+	case o.Days == 30 || o.Days == 31:
+		return "1 month"
+	case o.Days == 365 || o.Days == 366:
+		return "12 months"
+	case o.Days > 0 && o.Days%30 == 0:
+		return strconv.Itoa(o.Days/30) + " months"
+	case o.Days == 1:
+		return "1 day"
+	}
+	return strconv.Itoa(o.Days) + " days"
 }
 
 // Buyable reports whether the panel should offer a Buy button at all.
@@ -202,6 +241,9 @@ func buildShop(items []*Item, q shopQuery, now time.Time, viewer string,
 			Viewer: viewer, Initial: initial(viewer),
 			Hidden: !it.Active,
 		}
+		if it.RewardRef != "" && it.RewardDays > 0 {
+			card.groupKey = it.RewardType + "\x00" + it.RewardRef
+		}
 		if it.AvailableUntil != nil {
 			last := it.AvailableUntil.Add(-time.Nanosecond)
 			card.LastDay = &last
@@ -226,8 +268,15 @@ func buildShop(items []*Item, q shopQuery, now time.Time, viewer string,
 		if q.HideOwned && card.Owned {
 			continue
 		}
+		// A buy control is per ITEM, so a card gathering several items could
+		// only show one of their controls. Types with fields stay one card
+		// per row.
+		if card.Widget != nil && len(card.Widget.Fields) > 0 {
+			card.groupKey = ""
+		}
 		cards = append(cards, card)
 	}
+	cards = mergeDurations(cards)
 	sortCards(cards, q.Sort)
 
 	// Sections in the sidebar's order: the shared names first, then any a
@@ -301,9 +350,79 @@ func buildShop(items []*Item, q shopQuery, now time.Time, viewer string,
 		if c.ID == q.Open {
 			v.Open = c
 		}
+		for _, o := range c.Options {
+			if o.ID == q.Open {
+				v.Open = c
+			}
+		}
 	}
 	v.CloseHref = q.href(q.Cat, 0)
 	return v
+}
+
+// mergeDurations folds catalogue rows that sell the same reward for
+// different lengths — Kirisame for 30 days and for 365 — into one card with a
+// button per duration, so the shelf shows each rank once.
+//
+// The card takes its face (name, description, tier, featured, order) from
+// the SHORTEST duration, which is the row an operator thinks of as the item;
+// its price is the cheapest, shown as "from". A group with one row is left
+// alone, and two rows of the same length are not merged — that is two items
+// that happen to share a reward, and folding them would hide one.
+func mergeDurations(cards []*shopCard) []*shopCard {
+	groups := map[string][]*shopCard{}
+	for _, c := range cards {
+		if c.groupKey != "" {
+			groups[c.groupKey] = append(groups[c.groupKey], c)
+		}
+	}
+	out := cards[:0:0]
+	done := map[string]bool{}
+	for _, c := range cards {
+		g := groups[c.groupKey]
+		if c.groupKey == "" || len(g) < 2 || !distinctDays(g) {
+			out = append(out, c)
+			continue
+		}
+		if done[c.groupKey] {
+			continue
+		}
+		done[c.groupKey] = true
+		sort.SliceStable(g, func(i, j int) bool { return g[i].Days < g[j].Days })
+		head := *g[0]
+		head.Options = make([]shopOption, 0, len(g))
+		base := float64(g[0].Cost) / float64(g[0].Days)
+		head.InStock, head.Hidden = false, true
+		for _, v := range g {
+			opt := shopOption{ID: v.ID, Days: v.Days, Cost: v.Cost, InStock: v.InStock, Hidden: v.Hidden}
+			if perDay := float64(v.Cost) / float64(v.Days); perDay < base {
+				opt.Saving = int((1 - perDay/base) * 100)
+			}
+			head.Options = append(head.Options, opt)
+			head.InStock = head.InStock || v.InStock
+			head.Hidden = head.Hidden && v.Hidden
+			head.Featured = head.Featured || v.Featured
+			if v.order < head.order {
+				head.order = v.order
+			}
+			if v.createdAt.After(head.createdAt) {
+				head.createdAt = v.createdAt
+			}
+		}
+		out = append(out, &head)
+	}
+	return out
+}
+
+func distinctDays(g []*shopCard) bool {
+	seen := map[int]bool{}
+	for _, c := range g {
+		if seen[c.Days] {
+			return false
+		}
+		seen[c.Days] = true
+	}
+	return true
 }
 
 // initial is the first letter of a name, upper-cased, for an avatar

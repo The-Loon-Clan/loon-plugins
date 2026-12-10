@@ -158,3 +158,20 @@ func TestTheTabStripIsOnByDefaultAndOffWhenSuppressed(t *testing.T) {
 		}
 	}
 }
+
+// The duration panel: one form per length, each posting to its own row, with
+// the saving said — and a card price that reads "from".
+func TestStorePageDrawsDurationOptions(t *testing.T) {
+	got := render(t, "store.html", shopData([]*Item{
+		{ID: 1, Name: "Kirisame", PointsCost: 5000, RewardType: "rank", RewardRef: "2", RewardDays: 30, Active: true, Stock: -1},
+		{ID: 2, Name: "Kirisame", PointsCost: 50000, RewardType: "rank", RewardRef: "2", RewardDays: 365, Active: true, Stock: -1},
+	}, 1, 60000, nil, nil))
+	for _, want := range []string{
+		`action="/store/buy/1"`, `action="/store/buy/2"`,
+		"1 month", "12 months", "save 17%", "from 5,000 pts", "50,000 pts",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("duration panel missing %q", want)
+		}
+	}
+}

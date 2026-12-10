@@ -127,6 +127,13 @@ const storeCSS = `
 .shop-panel__desc { margin: 0 0 .5rem; }
 .shop-panel__note { margin: 0 0 .5rem; color: var(--shop-muted); font-size: var(--fs-xs, .85rem); }
 .shop-panel__form { margin-top: 1rem; }
+.shop-panel__options { display: grid; gap: .5rem; margin-top: 1rem; }
+.shop-option { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin: 0;
+               padding: .6rem .75rem; border: 1px solid var(--shop-line); border-radius: 10px; background: var(--shop-raised); }
+.shop-option__what { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; }
+.shop-option__save { color: var(--green, #4cc38a); font-size: var(--fs-xs, .85rem); font-weight: 700; }
+.shop-option__hidden { color: var(--shop-muted); font-size: var(--fs-2xs, .75rem); }
+.shop-option .button { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .shop-panel__short { margin: 0 0 .5rem; color: var(--warn, #f0b44c); font-size: var(--fs-xs, .85rem); }
 
 /* ---- narrow screens: the sidebar becomes a row of chips ---------------- */
