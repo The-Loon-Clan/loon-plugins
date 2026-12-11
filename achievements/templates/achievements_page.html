@@ -166,8 +166,8 @@
 {{/* A badge: the operator's image or sprite icon, or a hexagon with a star,
      in the tier colour (from the nearest .ach-card--<tier>). */}}
 {{define "ach-medal"}}
-{{if .ImagePath}}<img class="ach-hex" src="{{.ImagePath}}" alt="">
-{{else}}<svg class="ach-hex" viewBox="0 0 48 48" aria-hidden="true">
+{{if .ImagePath}}<img class="ach-hex" src="{{.ImagePath}}" alt="" width="48" height="48">
+{{else}}<svg class="ach-hex" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
     <polygon class="ach-hex__shape" points="24,3 42,13.5 42,34.5 24,45 6,34.5 6,13.5"/>
     {{if .Icon}}<use href="#{{.Icon}}" x="14" y="14" width="20" height="20"/>
     {{else}}<path class="ach-hex__mark" d="M24 13.5l3 6.1 6.7 1-4.9 4.7 1.2 6.6L24 28.8l-6 3.1 1.2-6.6-4.9-4.7 6.7-1z"/>{{end}}
@@ -176,7 +176,7 @@
 
 {{/* A secret not yet earned. */}}
 {{define "ach-secret"}}
-<svg class="ach-hex" viewBox="0 0 48 48" aria-hidden="true">
+<svg class="ach-hex" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
     <polygon class="ach-hex__shape" points="24,3 42,13.5 42,34.5 24,45 6,34.5 6,13.5"/>
     <text x="24" y="31" text-anchor="middle" class="ach-hex__q">?</text>
 </svg>
