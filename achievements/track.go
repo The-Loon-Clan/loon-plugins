@@ -53,13 +53,16 @@ type trackStep struct {
 }
 
 type trackVM struct {
-	Label     string
-	Units     string
-	Progress  int64
-	Steps     []trackStep
-	Next      *trackStep
-	Remaining int64
-	Href      string
+	Label    string
+	Units    string
+	Progress int64
+	// ProgressUnits and RemainingUnits are Units in the right number for
+	// the figure beside them ("1 day", "6 days").
+	ProgressUnits, RemainingUnits string
+	Steps                         []trackStep
+	Next                          *trackStep
+	Remaining                     int64
+	Href                          string
 }
 
 // buildTrack lays out one metric's series for a member. mine is the member's
@@ -91,6 +94,13 @@ func buildTrack(defs []AchievementDef, mine []Achievement, metric string, lbl pl
 	}
 
 	vm := trackVM{Label: lbl.Label, Units: lbl.Units, Progress: progress}
+	unitsFor := func(n int64) string {
+		if n == 1 && lbl.Unit != "" {
+			return lbl.Unit
+		}
+		return lbl.Units
+	}
+	vm.ProgressUnits = unitsFor(progress)
 	if vm.Label == "" {
 		vm.Label = metric
 	}
@@ -121,6 +131,7 @@ func buildTrack(defs []AchievementDef, mine []Achievement, metric string, lbl pl
 		if !vm.Steps[i].Earned {
 			vm.Next = &vm.Steps[i]
 			vm.Remaining = vm.Steps[i].Threshold - progress
+			vm.RemainingUnits = unitsFor(vm.Remaining)
 			break
 		}
 	}
@@ -142,6 +153,20 @@ func (p *Plugin) trackMetric(ctx context.Context) string {
 }
 
 func (p *Plugin) renderTrack(gc *gin.Context) (template.HTML, error) {
+	if p.store == nil {
+		return "", nil
+	}
+	return p.trackHTML(gc, p.trackMetric(gc.Request.Context()), "achievement_track.html")
+}
+
+// renderBareTrack is pluginapi.MilestoneTrack: the track for one metric with
+// no card around it, for another plugin's card (the daily reward's).
+func (p *Plugin) renderBareTrack(gc *gin.Context, metric string) (template.HTML, error) {
+	return p.trackHTML(gc, metric, "achievement_track_bare.html")
+}
+
+// trackHTML draws the viewer's track for metric with the named template.
+func (p *Plugin) trackHTML(gc *gin.Context, metric, tmpl string) (template.HTML, error) {
 	u, ok := p.viewer(gc)
 	if !ok || p.store == nil || p.tmpl == nil {
 		return "", nil
@@ -158,13 +183,12 @@ func (p *Plugin) renderTrack(gc *gin.Context) (template.HTML, error) {
 	for i := range mine {
 		mine[i].Name = p.localizedName(gc, mine[i])
 	}
-	metric := p.trackMetric(ctx)
 	vm, ok := buildTrack(defs, mine, metric, p.sourceLabels(ctx)[metric])
 	if !ok {
 		return "", nil
 	}
 	var sb strings.Builder
-	if err := p.tmpl.ExecuteTemplate(&sb, "achievement_track.html", vm); err != nil {
+	if err := p.tmpl.ExecuteTemplate(&sb, tmpl, vm); err != nil {
 		return "", err
 	}
 	return template.HTML(sb.String()), nil
@@ -229,6 +253,9 @@ func (p *Plugin) actionSaveTrack(gc *gin.Context) (template.HTML, error) {
 }
 
 func (p *Plugin) registerTrack(c *core.Core) error {
+	if err := c.Register(pluginapi.MilestoneTrackName, pluginapi.MilestoneTrack(p.renderBareTrack)); err != nil {
+		return err
+	}
 	if err := c.RegisterView(core.View{
 		Slug: "achievement-track", Title: "Milestones", Slot: core.SlotSiteWidget,
 		MinRole: core.RoleUser,

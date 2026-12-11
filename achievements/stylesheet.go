@@ -19,7 +19,7 @@ package achievements
 const achievementsCSS = `/* from achievements_admin.html */
         .stack { display: flex; flex-direction: column; gap: 1rem; }
 
-.ach-board, .ach-track-card { --ach-surface: var(--bg-surface, #141a23); --ach-raised: var(--bg-elevated, #1b2230);
+.ach-board, .ach-track-card, .ach-sum { --ach-surface: var(--bg-surface, #141a23); --ach-raised: var(--bg-elevated, #1b2230);
              --ach-line: var(--border, #2a3342); --ach-muted: var(--text-muted, #8b96a8);
              --ach-text: var(--text-primary, #e6ebf2); --ach-accent: var(--primary, #4da3ff); --ach-tone: #a3acb9; }
 .ach-card--common    { --ach-tone: #a3acb9; }
@@ -121,6 +121,19 @@ const achievementsCSS = `/* from achievements_admin.html */
 .ach-board__privacy-row { display: flex; gap: .7rem; align-items: flex-start; margin: 0; cursor: pointer; flex: 1 1 24rem; }
 .ach-board__privacy-row .form-check-input { margin-top: .2rem; flex: none; }
 .ach-board__privacy-help { display: block; margin-top: .15rem; font-size: var(--fs-xs, .85rem); color: var(--ach-muted); }
+
+/* ---- the public profile summary (profile_achievements.html) ---------- */
+.ach-sum__head .panel__heading .tab-count { margin-left: .35rem; }
+.ach-sum__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 1rem .75rem;
+                margin: 0; padding: .25rem 0 0; list-style: none; }
+.ach-sum__badge { display: grid; justify-items: center; gap: .3rem; text-align: center; min-width: 0; }
+.ach-sum__medal { width: 3.4rem; height: 3.4rem; }
+.ach-sum__name { font-size: var(--fs-sm, .9rem); line-height: 1.2; overflow-wrap: anywhere; }
+.ach-sum__date { font-size: var(--fs-2xs, .75rem); color: var(--ach-muted); }
+.ach-sum__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; margin-top: 1.1rem;
+                 padding-top: .75rem; border-top: 1px solid var(--ach-line); font-size: var(--fs-sm, .9rem); color: var(--ach-muted); }
+.ach-sum__foot strong { color: var(--ach-text); }
+.ach-sum__foot .ach-tier { margin-left: .25rem; }
 
 /* ---- the home-page milestone track (track.go) ----------------------- */
 .ach-track__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }

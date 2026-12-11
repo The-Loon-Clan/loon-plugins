@@ -48,8 +48,19 @@ func (p *Plugin) renderWidget(c *gin.Context) (template.HTML, error) {
 		return "", err
 	}
 	claimed := st.LastClaim == today()
+	// The best streak's milestone track, from the achievements plugin when it
+	// is installed. A failure costs the track, not the card.
+	var track template.HTML
+	if draw, ok := pluginapi.LookupMilestoneTrack(p.core); ok {
+		if t, err := draw(c, "dailyreward.best"); err == nil {
+			track = t
+		} else {
+			p.core.LoggerFor("dailyreward").Error("milestone track", "err", err)
+		}
+	}
 	var buf bytes.Buffer
 	if err := p.tmpl.ExecuteTemplate(&buf, "widget.html", map[string]any{
+		"Track":   track,
 		"Streak":  st.Streak,
 		"Longest": st.Longest,
 		"Total":   st.TotalClaims,

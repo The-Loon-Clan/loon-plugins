@@ -1,24 +1,36 @@
-<div class="panelV2" data-dailyreward>
-  <div class="panel__body">
-    <h2 class="card-title mb-1 fs-2xl"><a href="/p/streak" class="text-reset text-decoration-none">Daily reward</a></h2>
-    {{if .Claimed}}
-      <p class="text-muted small mb-2" data-dr-message>Claimed today &mdash; come back tomorrow to keep your streak.</p>
-    {{else}}
-      <p class="text-muted small mb-2" data-dr-message>Claim today's reward for <strong>+{{.Reward}}</strong> points.</p>
-    {{end}}
-    <div class="d-flex gap-3 small text-muted mb-2">
-      <span>Streak <strong data-dr-streak>{{.Streak}}</strong></span>
-      <span>Best <strong data-dr-longest>{{.Longest}}</strong></span>
-      <span>Claims <strong data-dr-total>{{.Total}}</strong></span>
-      <a href="/p/streak" class="ms-auto">Calendar</a>
+{{/* The home card: today's claim, the streak, and (with the achievements
+     plugin) the milestone track for the best streak, one card (operator,
+     2026-12-11: "we should combine" the daily reward and the streak track).
+     The title links the calendar. */}}
+<div class="panelV2 dr-card" data-dailyreward>
+  <div class="panel__body dr-card__body">
+    <div class="dr-card__head">
+      <h2 class="dr-card__title"><a href="/p/streak">Daily reward</a></h2>
+      <a href="/p/streak" class="dr-card__link">Calendar</a>
     </div>
-    {{if not .Claimed}}
-    <form method="post" action="/plugin/dailyreward/claim" data-dr-form>
+    <div class="dr-card__main">
+      <div class="dr-card__streak">
+        <strong data-dr-streak>{{.Streak}}</strong>
+        <span>day streak</span>
+      </div>
+      <div class="dr-card__stats">
+        <span>Best <strong data-dr-longest>{{.Longest}}</strong></span>
+        <span>Claims <strong data-dr-total>{{.Total}}</strong></span>
+      </div>
+      <div class="dr-card__claim">
+        {{if .Claimed}}
+          <p class="dr-card__msg" data-dr-message>Claimed today. Come back tomorrow to keep your streak.</p>
+        {{else}}
+          <form method="post" action="/plugin/dailyreward/claim" data-dr-form>
             <input type="hidden" name="_csrf" value="{{$.CSRF}}">
-      {{.Captcha}}
-      <button class="button button--primary button--sm mt-2" type="submit">Claim +{{.Reward}} points</button>
-    </form>
-    {{end}}
+            {{.Captcha}}
+            <button class="button button--primary" type="submit">Claim +{{.Reward}} points</button>
+          </form>
+          <p class="dr-card__msg" data-dr-message>Claim before midnight UTC to keep your streak.</p>
+        {{end}}
+      </div>
+    </div>
+    {{with .Track}}<div class="dr-card__track">{{.}}</div>{{end}}
   </div>
 </div>
 

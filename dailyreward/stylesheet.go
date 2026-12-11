@@ -55,7 +55,26 @@ a.streak-stat__note { color: var(--sk-claim); }
 .streak-swatch.is-missed { opacity: .55; }
 .streak-help { margin-top: 1rem; color: var(--sk-muted); font-size: var(--fs-sm, .9rem); }
 
+/* The home card (widget.html): claim, streak and the milestone track. */
+.dr-card__body { display: grid; gap: 1rem; padding: 1.25rem 1.5rem; }
+.dr-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.dr-card__title { margin: 0; font-size: var(--fs-lg, 1.1rem); font-weight: 700; }
+.dr-card__title a { color: inherit; text-decoration: none; }
+.dr-card__link { font-size: var(--fs-sm, .9rem); }
+.dr-card__main { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 2rem; }
+.dr-card__streak { display: flex; align-items: baseline; gap: .45rem; }
+.dr-card__streak strong { font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.dr-card__streak span { color: var(--text-muted, #8b96a8); }
+.dr-card__stats { display: flex; gap: 1.25rem; color: var(--text-muted, #8b96a8); font-size: var(--fs-sm, .9rem); }
+.dr-card__stats strong { color: var(--text-primary, #e6ebf2); }
+.dr-card__claim { display: grid; gap: .35rem; justify-items: start; margin-left: auto; }
+.dr-card__claim form { margin: 0; }
+.dr-card__msg { margin: 0; font-size: var(--fs-xs, .85rem); color: var(--text-muted, #8b96a8); }
+.dr-card__track { padding-top: 1rem; border-top: 1px solid var(--border, #2a3342); }
+.dr-card__track .ach-track { margin: .25rem 0 1.6rem; }
+
 @media (max-width: 560px) {
+    .dr-card__claim { margin-left: 0; }
     .streak-grid { gap: .25rem; }
     .streak-day { min-height: 3rem; padding: .3rem; }
     .streak-day__tag { display: none; }
