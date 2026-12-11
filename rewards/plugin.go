@@ -197,7 +197,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 	// can still run points-only rewards; one that references a medal without
 	// registering a handler gets a refusal at grant time rather than a grant
 	// that can never settle.
-	for _, kind := range []PayoutKind{PayoutRole, PayoutMedal, PayoutAchievement, PayoutUsernameFX, PayoutTitle} {
+	for _, kind := range []PayoutKind{PayoutRole, PayoutMedal, PayoutAchievement, PayoutUsernameFX, PayoutTitle, PayoutRank} {
 		key := "rewards.payout." + string(kind)
 		v, ok := c.Lookup(key)
 		if !ok {

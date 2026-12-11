@@ -54,7 +54,9 @@ type adminVM struct {
 	Boxes []string
 	// Titles is the cosmetics catalogue, for the title line's picker; empty
 	// on a host without the cosmetics plugin.
-	Titles     []pluginapi.TitleInfo
+	Titles []pluginapi.TitleInfo
+	// Ranks is the ranks catalogue, for the rank line's picker.
+	Ranks      []pluginapi.Badge
 	PickedBox  string
 	BoxEntries []LootboxEntry
 	BoxTotal   int
@@ -210,6 +212,11 @@ func (p *Plugin) renderPageBox(ctx context.Context, tmpl, msg, errMsg, box, csrf
 	if boxes, berr := p.admin.LootboxSlugs(ctx); berr == nil {
 		vm.Boxes = boxes
 	}
+	if gd, ok := pluginapi.LookupGroupDisplay(p.core); ok {
+		if ranks, rerr := gd.Catalog(ctx); rerr == nil {
+			vm.Ranks = ranks
+		}
+	}
 	if g, ok := pluginapi.LookupTitleGranter(p.core); ok {
 		if titles, terr := g.Titles(ctx); terr == nil {
 			vm.Titles = titles
@@ -332,6 +339,14 @@ func (p *Plugin) rewardFromForm(gc *gin.Context, slug string, enabled bool) (r R
 	// A title line: the member gets a title from the cosmetics catalogue.
 	if target := strings.TrimSpace(gc.PostForm("title")); target != "" {
 		r.Payouts = append(r.Payouts, Payout{Kind: PayoutTitle, Target: target})
+	}
+	// A rank line: the rank, for the days given, or for life when blank or 0.
+	if target := strings.TrimSpace(gc.PostForm("rank")); target != "" {
+		days, _ := strconv.Atoi(strings.TrimSpace(gc.PostForm("rank_days")))
+		if days < 0 {
+			return r, "rank days must be 0 (for life) or more"
+		}
+		r.Payouts = append(r.Payouts, Payout{Kind: PayoutRank, Target: target, Amount: days})
 	}
 	if len(r.Payouts) == 0 {
 		return r, "a reward with no payout lines would grant nothing"

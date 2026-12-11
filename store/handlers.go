@@ -377,6 +377,16 @@ func (h *Handlers) purchase(ctx context.Context, userID int, item *Item, fields 
 		}
 	}
 
+	// A rank this member already has for life, or is above for life, buys
+	// nothing: the permanent rank shows either way. Refused before the stock
+	// claim and the debit. A HIGHER rank is still for sale on top of a
+	// lifetime one (operator, 2026-12-10).
+	if RewardType(item.RewardType) == RewardRank {
+		if id, err := strconv.Atoi(item.RewardRef); err == nil && h.lifetimeRanks(ctx, int64(userID))[id] {
+			return "", 0, pluginapi.StoreRefusal("You already have this rank, or a higher one, for life.")
+		}
+	}
+
 	// 1) Claim a unit atomically (no-op success for unlimited stock).
 	claimed, err := h.store.ClaimStock(ctx, item.ID)
 	if err != nil {

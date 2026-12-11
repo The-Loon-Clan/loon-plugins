@@ -49,6 +49,11 @@ const (
 	// slug. Handled by the host (rewards.payout.title), which calls the
 	// cosmetics plugin's pluginapi.TitleGranter.
 	PayoutTitle PayoutKind = "title"
+	// PayoutRank subscribes the member to a rank: Target is the rank's slug,
+	// Amount the days, 0 for life. Handled by the host (rewards.payout.rank)
+	// through the ranks plugin's pluginapi.RankLifetime. Lifetime ranks are
+	// earned this way, from donation achievements.
+	PayoutRank PayoutKind = "rank"
 )
 
 // InternalPayoutKinds are the kinds this plugin delivers itself, without a

@@ -42,6 +42,26 @@ type RankGranter interface {
 	GrantRank(ctx context.Context, userID, rankID int, dur time.Duration) (rankName string, err error)
 }
 
+// RankLifetime is the ranks plugin's RankGranter's second half (type-assert
+// the registered granter for it): granting by slug, for days or for life, and
+// saying which ranks a member already has for life.
+//
+// Lifetime ranks (operator, 2026-12-10) are earned, not bought: an
+// achievement on lifetime dollars donated pays a "rank" reward line with
+// days 0. A member keeps buying ABOVE a lifetime rank, and the higher one
+// shows while it lasts, then the lifetime one again. Optional, so another
+// RankGranter need not grow it.
+type RankLifetime interface {
+	// GrantRankBySlug subscribes the member to the rank with that slug. days
+	// > 0 stacks that many days onto what they hold; days <= 0 grants it for
+	// life, a permanent membership no later timed grant shortens.
+	GrantRankBySlug(ctx context.Context, userID int, slug string, days int) (rankName string, err error)
+	// CoveredForLife returns the ids of the paid ranks this member has no
+	// reason to buy: any they hold for life, and every paid rank ranked below
+	// the highest of those.
+	CoveredForLife(ctx context.Context, userID int) (map[int]bool, error)
+}
+
 // InviteGranterName is the Core extension-registry key under which the
 // HOST publishes its InviteGranter.
 //

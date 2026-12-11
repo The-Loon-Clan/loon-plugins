@@ -289,6 +289,11 @@ func buildShop(items []*Item, q shopQuery, now time.Time, viewer string,
 				card.Owned = true
 				card.Rebuy = it.RewardDays > 0
 			}
+		} else if it.RewardType == string(RewardRank) && ownedBy(it.RewardType)[it.RewardRef] {
+			// A rank held for life, or one below it: buying it would add
+			// nothing (the higher, permanent rank already shows), so it reads
+			// as owned and is not offered again.
+			card.Owned = true
 		}
 		if q.HideOwned && card.Owned {
 			continue
@@ -522,6 +527,17 @@ func (h *Handlers) ownedLookup(ctx context.Context, userID int64) func(kind stri
 			return got
 		}
 		var set map[string]bool
+		if kind == string(RewardRank) {
+			// Builtin, so no OwnedRefs: the ranks a member has for life.
+			for id := range h.lifetimeRanks(ctx, userID) {
+				if set == nil {
+					set = map[string]bool{}
+				}
+				set[strconv.Itoa(id)] = true
+			}
+			cache[kind] = set
+			return set
+		}
 		if t, ok := h.itemType(kind); ok && userID > 0 {
 			if o, ok := t.(pluginapi.StoreItemOwnership); ok {
 				s, err := o.OwnedRefs(ctx, userID)
@@ -536,6 +552,25 @@ func (h *Handlers) ownedLookup(ctx context.Context, userID int64) func(kind stri
 		cache[kind] = set
 		return set
 	}
+}
+
+// lifetimeRanks is the rank ids this member has no reason to buy: held for
+// life, or below one held for life (pluginapi.RankLifetime). Nil without the
+// capability or a member.
+func (h *Handlers) lifetimeRanks(ctx context.Context, userID int64) map[int]bool {
+	if userID <= 0 {
+		return nil
+	}
+	lt, ok := h.granter.(pluginapi.RankLifetime)
+	if !ok {
+		return nil
+	}
+	set, err := lt.CoveredForLife(ctx, int(userID))
+	if err != nil {
+		h.errs.Report(ctx, "store/lifetime-ranks", err)
+		return nil
+	}
+	return set
 }
 
 // formatPoints groups thousands: 1221615 is "1,221,615". The shop is the page

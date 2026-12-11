@@ -26,6 +26,86 @@ type rankGranter struct {
 }
 
 var _ pluginapi.RankGranter = (*rankGranter)(nil)
+var _ pluginapi.RankLifetime = (*rankGranter)(nil)
+
+// GrantRankBySlug is pluginapi.RankLifetime: a rank by slug, for days or, at
+// days <= 0, for life. The rewards "rank" payout comes through here, which is
+// how a donation achievement hands over a lifetime rank.
+func (g *rankGranter) GrantRankBySlug(ctx context.Context, userID int, slug string, days int) (string, error) {
+	groups, err := g.store.Groups(ctx)
+	if err != nil {
+		return "", err
+	}
+	var grp *Group
+	for i := range groups {
+		if groups[i].Slug == slug {
+			grp = &groups[i]
+			break
+		}
+	}
+	if grp == nil {
+		return "", fmt.Errorf("rank %q not found", slug)
+	}
+	if days > 0 {
+		return g.GrantRank(ctx, userID, grp.ID, time.Duration(days)*24*time.Hour)
+	}
+	// For life: AddMember with no duration writes a NULL expiry (and upgrades
+	// a timed membership of the same rank to permanent).
+	if err := g.store.AddMember(ctx, userID, grp.ID, 0); err != nil {
+		return "", fmt.Errorf("subscribe for life: %w", err)
+	}
+	// The entitlements for THIS membership, written now even when a higher
+	// rank is active. Grants are kept per group, so they sit beside the
+	// higher rank's, and they are what the member falls back to when a
+	// bought month above runs out (GrantRank leaves that to the boot
+	// rebuild; a lifetime rank should not wait for a restart).
+	if g.ents != nil && g.ents.ents != nil {
+		if err := g.ents.grantMembership(ctx, userID, grp.ID, nil); err != nil {
+			g.errs.Report(ctx, "ranks/grant-entitlements", err)
+		}
+	}
+	id := grp.ID
+	_ = g.store.RecordHistory(ctx, userID, &id, "lifetime",
+		fmt.Sprintf("%s rank granted for life", grp.Name))
+	return grp.Name, nil
+}
+
+// CoveredForLife is pluginapi.RankLifetime: the paid ranks at or below the
+// highest paid rank this member holds for life.
+func (g *rankGranter) CoveredForLife(ctx context.Context, userID int) (map[int]bool, error) {
+	groups, err := g.store.Groups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	mem, err := g.store.MembershipsOfUsers(ctx, []int{userID})
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int]Group, len(groups))
+	for _, gr := range groups {
+		byID[gr.ID] = gr
+	}
+	top, found := 0, false
+	for _, m := range mem {
+		gr, ok := byID[m.GroupID]
+		if !ok || m.ExpiresAt != nil || gr.Kind != "paid" {
+			continue
+		}
+		if !found || gr.SortOrder > top {
+			top, found = gr.SortOrder, true
+		}
+	}
+	out := map[int]bool{}
+	if !found {
+		return out, nil
+	}
+	for _, gr := range groups {
+		if gr.Kind == "paid" && gr.SortOrder <= top {
+			out[gr.ID] = true
+		}
+	}
+	return out, nil
+}
 
 func (g *rankGranter) GrantRank(ctx context.Context, userID, rankID int, dur time.Duration) (string, error) {
 	grp, err := g.store.Group(ctx, rankID)
