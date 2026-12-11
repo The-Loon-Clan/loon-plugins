@@ -68,12 +68,6 @@ const donationsCSS = `/* from admin_donate.html */
             .donate-hero-art { display: none; }
             .donate-hero p { max-width: none; }
         }
-        /* The compact banner (2026-12-11): one row, the text and the Donate
-           form side by side, about a third of the old height. */
-        .donate-hero--compact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-                                gap: 1rem 2rem; min-height: 0; padding: 1.25rem 1.75rem; }
-        .donate-hero--compact h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
-        .donate-hero--compact p { margin: 0; max-width: 560px; }
         .donate-hero__form { display: flex; align-items: center; gap: .6rem; margin: 0; }
         .donate-hero__amount { display: inline-flex; align-items: center; gap: .3rem; padding: 0 .7rem; height: 2.4rem;
                                border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; background: rgba(0,0,0,0.25); color: #fff; }
@@ -450,35 +444,87 @@ const donationsCSS = `/* from admin_donate.html */
         @media (max-width: 600px) { .outro-banner .outro-art { display: none; } }
 
 
-/* The vertical tier track (help_donate.html, 2026-12-11). */
+/* The vertical tier track (help_donate.html, 2026-12-11).
+
+   Each node is the donor star in the colour a member's badge turns at that
+   tier; the rail between two is lit like a charging conduit (operator: "more
+   epic, like a shader") — two stripe layers sliding opposite ways over a
+   gradient from this tier's colour into the next, a glow, and a spark at the
+   leading edge. Everything that moves stops under prefers-reduced-motion and
+   keeps its still frame. */
 .tier-track__you { margin: 0 0 1rem; color: var(--text-muted); font-size: 0.88rem; }
 .tier-track__you strong { color: var(--text-primary); }
-.tier-track { list-style: none; margin: 0; padding: 0; }
+.tier-track { list-style: none; margin: 0; padding: 0;
+    /* The host's donor star, as a mask: an SVG fill cannot take a gradient. */
+    --star-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.4l6.5-.9z'/%3E%3C/svg%3E"); }
 .tier-step { --tone: #a3acb9; position: relative; display: grid; grid-template-columns: 2rem minmax(0, 1fr);
-             gap: 0.9rem; padding-bottom: 1.1rem; }
+             gap: 0.9rem; padding-bottom: 1.8rem; }
 .tier-step--rare { --tone: #5aa9ff; }
 .tier-step--legendary { --tone: #f5b942; }
 .tier-step--mythic { --tone: #d68cff; }
-/* The top tier: the store's multi-coloured Mythic gradient on the dot's ring
-   and fill, and on the name. */
+/* The top tier: the store's multi-coloured Mythic gradient, on the star and
+   on the name. */
 .tier-step--prism { --tone: #d68cff; --prism: linear-gradient(135deg, #ff7eb6 0%, #d68cff 50%, #7fd8ff 100%); }
-.tier-step.tier-step--prism .tier-step__dot { border-color: transparent;
-    background: linear-gradient(var(--bg-surface, #141a23), var(--bg-surface, #141a23)) padding-box, var(--prism) border-box; }
-.tier-step.tier-step--prism.is-reached .tier-step__dot { background: var(--prism) border-box; }
 .tier-step--prism .tier-step__name { background: var(--prism); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.tier-step__rail { position: absolute; left: calc(1rem - 3px); top: 1.75rem; bottom: 0.1rem; width: 6px;
-                   border-radius: 6px; background: rgba(255,255,255,0.16); overflow: hidden; }
-.tier-step__rail > span { position: absolute; top: 0; left: 0; width: 100%; border-radius: 4px; background: var(--tone); }
-/* The preview fill under the real one: the amount being typed, lighter. */
-.tier-step__rail > .tier-step__proj { opacity: 0.5; transition: height 0.15s ease; }
-.tier-step.is-projected .tier-step__dot { opacity: 1; border-style: dashed;
-    box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 45%, transparent); }
+
+/* The star. Unreached: a dim silhouette. Reached: lit, glowing, with a glint
+   passing over it. The current tier (the star the member wears) beats. */
+.tier-step__star { position: relative; z-index: 1; display: block; width: 1.9rem; height: 1.9rem; margin: 0 auto; }
+.tier-step__star::before { content: ""; position: absolute; inset: 0; background: var(--tone); opacity: 0.28;
+    -webkit-mask: var(--star-mask) center / contain no-repeat; mask: var(--star-mask) center / contain no-repeat; }
+.tier-step.is-reached .tier-step__star { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tone) 75%, transparent)); }
+.tier-step.is-reached .tier-step__star::before { opacity: 1;
+    background: linear-gradient(110deg, var(--tone) 0%, var(--tone) 42%, #fff 50%, var(--tone) 58%, var(--tone) 100%) 0 0 / 300% 100%;
+    animation: tier-glint 3.6s ease-in-out infinite; }
+.tier-step.is-current .tier-step__star { animation: tier-beat 2.4s ease-in-out infinite; }
+/* A slow halo turning behind the star the member wears now. */
+.tier-step.is-current .tier-step__star::after { content: ""; position: absolute; inset: -38%; z-index: -1; border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent 0 10%, color-mix(in srgb, var(--tone) 75%, transparent) 25%, transparent 40% 60%,
+                               color-mix(in srgb, var(--tone) 45%, transparent) 75%, transparent 90%);
+    filter: blur(3px); animation: tier-spin 5s linear infinite; }
+@keyframes tier-spin { to { transform: rotate(360deg); } }
+.tier-step.is-projected .tier-step__star::before { opacity: 0.8; animation: tier-blink 1.1s ease-in-out infinite; }
+.tier-step--prism .tier-step__star::before { background: linear-gradient(135deg, #ff7eb6, #d68cff, #7fd8ff, #ff7eb6) 0 0 / 300% 300%; }
+.tier-step--prism.is-reached .tier-step__star::before { animation: tier-prism 5s linear infinite; }
+@keyframes tier-glint { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0 0; } }
+@keyframes tier-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+@keyframes tier-blink { 50% { opacity: 0.35; } }
+@keyframes tier-prism { to { background-position: 100% 100%; } }
+
+/* The rail and its charge. --next is the next tier's colour. */
+.tier-step__rail { position: absolute; left: calc(1rem - 4px); top: 2.05rem; bottom: 0.15rem; width: 8px;
+                   border-radius: 8px; background: rgba(255,255,255,0.10); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
+.tier-step__rail--to-common { --next: #a3acb9; }
+.tier-step__rail--to-rare { --next: #5aa9ff; }
+.tier-step__rail--to-legendary { --next: #f5b942; }
+.tier-step__rail--to-mythic { --next: #d68cff; }
+.tier-step__rail--to-prism { --next: #7fd8ff; }
+.tier-step__rail > span { position: absolute; top: 0; left: 0; width: 100%; border-radius: 8px; }
+.tier-step__fill {
+    background:
+        repeating-linear-gradient(180deg, transparent 0 7px, rgba(255,255,255,0.75) 11px, transparent 15px 22px),
+        repeating-linear-gradient(180deg, transparent 0 4px, rgba(255,255,255,0.25) 5px, transparent 6px 11px),
+        linear-gradient(180deg, var(--tone), var(--next, var(--tone)));
+    background-size: 100% 22px, 100% 11px, 100% 100%;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--tone) 70%, transparent),
+                0 0 18px color-mix(in srgb, var(--next, var(--tone)) 45%, transparent);
+    animation: tier-flow 1.6s linear infinite; }
+/* The spark where the charge ends — only on a rail part-way filled. */
+.tier-step__fill.is-charging::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px;
+    margin-left: -7px; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 22%, var(--next, var(--tone)) 45%, transparent 70%);
+    animation: tier-spark 1.3s ease-in-out infinite; }
+/* The preview under the real fill: the amount being typed, lighter. */
+.tier-step__rail > .tier-step__proj { transition: height 0.15s ease; opacity: 0.45;
+    background: linear-gradient(180deg, var(--tone), var(--next, var(--tone)));
+    animation: tier-blink 1.1s ease-in-out infinite; }
+@keyframes tier-flow { to { background-position: 0 22px, 0 -11px, 0 0; } }
+@keyframes tier-spark { 0%, 100% { transform: scale(0.85); opacity: 0.85; } 50% { transform: scale(1.3); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .tier-step__star, .tier-step__star::before, .tier-step__star::after, .tier-step__fill, .tier-step__fill::after,
+    .tier-step__rail > .tier-step__proj { animation: none; }
+}
 .donate-hero__points { min-width: 7rem; color: #fde68a; font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-.tier-step__dot { position: relative; z-index: 1; display: grid; place-items: center; width: 1.6rem; height: 1.6rem;
-                  margin: 0.05rem auto 0; border-radius: 50%; border: 2px solid var(--tone);
-                  background: var(--bg-surface, #141a23); color: #0f1117; font-size: 0.8rem; font-weight: 800; opacity: 0.85; }
-.tier-step.is-reached .tier-step__dot { background: var(--tone); opacity: 1;
-                                        box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 60%, transparent); }
 .tier-step__body { padding: 0.15rem 0 0; }
 .tier-step__head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
 .tier-step__name { font-weight: 700; color: var(--tone); }

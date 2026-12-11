@@ -17,20 +17,10 @@
 
     <div class="container mt-4 pb-5 page-wide">
 
-        {{/* ─────────── 1. Hero: compact, with the Donate button ───────────
-             (operator, 2026-12-11: the banner took too much space, and
-             "Send a Donation" should be a button.) The donor types an
-             amount; POST /donate/checkout opens a BTCPay invoice for it. */}}
-        <div class="donate-hero donate-hero--compact mb-4">
-            <div class="donate-hero__text">
-                <h1>Keep {{site}} running</h1>
-                <p>{{siteCap}} is 100% community-funded. Your support keeps the servers online and the indexer growing.</p>
-            </div>
-            {{/* The Donate form lives beside the tier track now (operator,
-                 2026-12-11: "move the donation button near it"); this jumps
-                 there. */}}
-            <a class="btn btn-primary" href="#donate-panel">♡ Donate</a>
-        </div>
+        {{/* No banner at the top (operator, 2026-12-11: remove the donation
+             button and bar; its words moved to the outro banner). The Donate
+             form lives in the tiers panel, beside the track it fills. The
+             page's one <h1> is the host chrome's. */}}
         {{if eq .Err "donate-amount"}}<div class="notice notice--warning mb-3"><span>Pick an amount between $1 and $10,000.</span></div>
         {{else if .Err}}<div class="notice notice--warning mb-3"><span>That didn't go through. Please try again.</span></div>{{end}}
         {{if .OK}}<div class="notice notice--success mb-3"><span>Thank you! Your donation shows here once the payment confirms.</span></div>{{end}}
@@ -287,18 +277,23 @@
                             <div class="perk-desc">Unlock cool profile effects like rain, stars, blossoms and more.</div>
                         </div>
                     </div></div>
+                    {{/* Badges are permanent, ranks are not (operator,
+                         2026-12-11): one card for the badges, which never go
+                         away, and one for the ranks a donation total makes
+                         permanent. "Permanent Recognition" was the first card
+                         said twice. */}}
                     <div class="col-md-6"><div class="perk-card perk-badge">
                         <span class="perk-icon">🏅</span>
                         <div class="perk-body">
                             <div class="perk-title">Donor Badges{{if not (index $.PerksLive "badge")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
-                            <div class="perk-desc">Show your support with exclusive donor badges.</div>
+                            <div class="perk-desc">A donor star by your name that changes colour as you climb the tiers. Badges are never taken away.</div>
                         </div>
                     </div></div>
                     <div class="col-md-6"><div class="perk-card perk-perm">
                         <span class="perk-icon">⭐</span>
                         <div class="perk-body">
-                            <div class="perk-title">Permanent Recognition{{if not (index $.PerksLive "permanent")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
-                            <div class="perk-desc">Special legacy badges that are never removed. Ever.</div>
+                            <div class="perk-title">Lifetime Ranks{{if not (index $.PerksLive "lifetime")}} <span class="perk-soon">Coming soon</span>{{end}}</div>
+                            <div class="perk-desc">Ranks normally last for their term. Reach a top tier in total and its rank is yours for life.</div>
                         </div>
                     </div></div>
                     <div class="col-md-6"><div class="perk-card perk-points">
@@ -362,9 +357,13 @@
                 {{end}}
                 <ol class="tier-track" data-tier-track data-donated="{{printf "%.2f" .Donated}}" data-signed-in="{{.SignedIn}}">
                     {{range .TierSteps}}
-                    <li class="tier-step tier-step--{{.Color}}{{if .Reached}} is-reached{{end}}" data-min="{{printf "%.2f" .Min}}" data-name="{{.Name}}">
-                        {{if not .Last}}<span class="tier-step__rail" aria-hidden="true"><span class="tier-step__proj" style="height:{{.Fill}}%"></span><span class="tier-step__fill" style="height:{{.Fill}}%"></span></span>{{end}}
-                        <span class="tier-step__dot" aria-hidden="true">{{if .Reached}}&#10003;{{end}}</span>
+                    {{/* Each tier's node is its donor star, in the colour the
+                         member's badge turns at that tier (operator,
+                         2026-12-11). The rail below runs from this tier's
+                         colour to the next's. */}}
+                    <li class="tier-step tier-step--{{.Color}}{{if .Reached}} is-reached{{end}}{{if .Current}} is-current{{end}}" data-min="{{printf "%.2f" .Min}}" data-name="{{.Name}}">
+                        {{if not .Last}}<span class="tier-step__rail tier-step__rail--to-{{.NextColor}}" aria-hidden="true"><span class="tier-step__proj" style="height:{{.Fill}}%"></span><span class="tier-step__fill{{if and (gt .Fill 0) (lt .Fill 100)}} is-charging{{end}}" style="height:{{.Fill}}%"></span></span>{{end}}
+                        <span class="tier-step__star" aria-hidden="true"></span>
                         <div class="tier-step__body">
                             <div class="tier-step__head">
                                 <span class="tier-step__name">{{.Name}}{{if .Reached}}<span class="visually-hidden"> (reached)</span>{{end}}</span>
@@ -381,8 +380,8 @@
 
         {{/* Sections 5-7 (tip jar, top supporters, referrals, recent donors,
              the crypto-address panel) were removed 2026-12-11 (operator:
-             "keep it simple", "let's not show users"). The Donate button in
-             the banner replaces the address panel. */}}
+             "keep it simple", "let's not show users"). The Donate form in
+             the tiers panel replaces the address panel. */}}
 
         {{/* Live preview for the Donate amount (2026-12-11): the points it
              is credited as (the same curve as PointsForDollars, floored as
@@ -434,14 +433,16 @@
         })();
         </script>
 
-        {{/* ─────────── 8. Outro banner ─────────── */}}
+        {{/* ─────────── 8. Outro banner ───────────
+             Also carries what the top banner used to say (operator,
+             2026-12-11). */}}
         <div class="outro-banner">
             <div class="outro-icon">♥</div>
             <div>
                 <div class="outro-title">{{siteCap}} exists because of you.</div>
                 <div class="outro-text">
-                    Donations are never required, but they help keep the indexer online, improve infrastructure,
-                    and fund future development. Every contribution, large or small, keeps {{site}} online.
+                    {{siteCap}} is 100% community-funded. Donations are never required, but they keep the servers
+                    online, the indexer growing, and fund future development. Every contribution, large or small, counts.
                 </div>
             </div>
             <div class="outro-art" aria-hidden="true"></div>

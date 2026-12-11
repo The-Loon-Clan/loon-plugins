@@ -76,8 +76,13 @@ type tierStep struct {
 	Min     float64
 	Color   string
 	Reached bool
+	// Current marks the highest tier reached: its star is the one the
+	// member wears now, so it is drawn a little louder.
+	Current bool
 	Fill    int // 0-100, the rail from this tier to the next
-	Last    bool
+	// NextColor is the next tier's colour; the rail fades into it.
+	NextColor string
+	Last      bool
 }
 
 // tierColors colours the steps in order, on the store's rarity ladder.
@@ -108,10 +113,12 @@ func tierTrack(tiers []DonorTier, donated float64) []tierStep {
 		out = append(out, tierStep{DonorTier: t, Min: min, Color: c, Reached: min > 0 && donated >= min})
 	}
 	for i := range out {
+		out[i].Current = out[i].Reached && (i == len(out)-1 || !out[i+1].Reached)
 		if i == len(out)-1 {
 			out[i].Last = true
 			break
 		}
+		out[i].NextColor = out[i+1].Color
 		lo, hi := out[i].Min, out[i+1].Min
 		switch {
 		case hi <= lo || donated <= lo:

@@ -226,11 +226,13 @@ func (f fakeSettings) SetSetting(ctx context.Context, k, v string) error {
 func TestPagesRender(t *testing.T) {
 	out := testRenderDonate(t, false, "help_donate.html", donatePageFixture())
 	for _, marker := range []string{
-		"Keep this site running",    // hero, with no SiteName seam wired
-		"Dedicated Server",          // cost card from the group items
-		"Server Patron 2026",        // claimable package
-		"Domain Patron",             // funded package row
-		`action="/donate/checkout"`, // the Donate button (2026-12-11)
+		"This site is 100% community-funded", // the outro, with no SiteName seam wired
+		"Lifetime Ranks",                     // ranks a donation total makes permanent
+		`class="tier-step__star"`,            // the donor star on each tier (2026-12-11)
+		"Dedicated Server",                   // cost card from the group items
+		"Server Patron 2026",                 // claimable package
+		"Domain Patron",                      // funded package row
+		`action="/donate/checkout"`,          // the Donate button (2026-12-11)
 	} {
 		if !strings.Contains(out, marker) {
 			t.Errorf("help_donate missing %q", marker)
@@ -239,7 +241,10 @@ func TestPagesRender(t *testing.T) {
 	// Removed 2026-12-11 (operator: keep it simple, do not show users): the
 	// recent-donor names, the raw receive addresses, the referral and tip-jar
 	// panels.
-	for _, gone := range []string{"rain-friend", "bc1qtestaddr", "Referral Programs", "Top Supporters", "Tip Jar", "Send a Donation"} {
+	// And the top banner with its Donate button (2026-12-11: its words moved to
+	// the outro), and "Permanent Recognition", which said "Donor Badges" twice.
+	for _, gone := range []string{"rain-friend", "bc1qtestaddr", "Referral Programs", "Top Supporters", "Tip Jar", "Send a Donation",
+		"Keep this site running", `href="#donate-panel"`, "Permanent Recognition"} {
 		if strings.Contains(out, gone) {
 			t.Errorf("help_donate still shows %q", gone)
 		}
@@ -587,6 +592,30 @@ func TestTierTrack(t *testing.T) {
 	}
 	if n, _ := nextTier(tierTrack(tiers, 0), 0); n == nil || n.Name != "Supporter" {
 		t.Errorf("a new donor's next tier = %+v", n)
+	}
+	// The star the member wears now is the highest reached, and each rail
+	// fades into the next tier's colour.
+	if steps[0].Current || !steps[1].Current || steps[2].Current {
+		t.Errorf("current = %v %v %v, want only Patron", steps[0].Current, steps[1].Current, steps[2].Current)
+	}
+	if steps[0].NextColor != "rare" || steps[3].NextColor != "prism" || steps[4].NextColor != "" {
+		t.Errorf("next colours = %q %q %q", steps[0].NextColor, steps[3].NextColor, steps[4].NextColor)
+	}
+	if all := tierTrack(tiers, 500); !all[4].Current || all[3].Current {
+		t.Error("with every tier reached, only the top one is current")
+	}
+}
+
+// The rail drawn part-way carries the spark; full and empty ones do not.
+func TestTierTrackSparkOnlyWhileCharging(t *testing.T) {
+	vm := donatePageFixture()
+	vm.TierSteps = tierTrack(defaultDonorTiers, 30) // $25 reached, part-way to $50
+	out := testRenderDonate(t, true, "help_donate.html", vm)
+	if n := strings.Count(out, "is-charging"); n != 1 {
+		t.Errorf("charging rails = %d, want 1", n)
+	}
+	if !strings.Contains(out, "tier-step__rail--to-legendary") || !strings.Contains(out, "is-current") {
+		t.Error("track lacks the next-colour rail class or the current star")
 	}
 }
 

@@ -16,8 +16,10 @@ import (
 // never configured this promises nothing it does not do.
 
 // donorPerkKeys are the perk cards on /help/donate, in page order. The keys
-// are what donate_perks_live holds.
-var donorPerkKeys = []string{"immunity", "avatar", "border", "effects", "badge", "permanent", "points", "extra"}
+// are what donate_perks_live holds. "lifetime" replaced "permanent"
+// (2026-12-11): badges are permanent by default, so the card now speaks for
+// ranks, which are not; a stale "permanent" in the setting is dropped on read.
+var donorPerkKeys = []string{"immunity", "avatar", "border", "effects", "badge", "lifetime", "points", "extra"}
 
 const settingPerksLive = "donate_perks_live"
 
