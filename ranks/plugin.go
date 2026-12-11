@@ -111,7 +111,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 	// not-found and every Stage 3.4 consumer would have silently degraded to no
 	// badge — the failure mode the contract deliberately makes non-fatal, which
 	// is exactly why nothing would have complained.
-	if err := c.Register(pluginapi.GroupDisplayName, &groupDisplay{store: p.store}); err != nil {
+	if err := c.Register(pluginapi.GroupDisplayName, &groupDisplay{store: p.store, core: c}); err != nil {
 		return fmt.Errorf("ranks: publish GroupDisplay: %w", err)
 	}
 

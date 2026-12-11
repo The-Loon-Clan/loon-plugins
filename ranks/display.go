@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/the-loon-clan/loon-plugins/pluginapi"
+	"github.com/the-loon-clan/loon/core"
 )
 
 // The display half of the groups model (ENTITLEMENTS.md Stage 2.4): what badge
@@ -17,6 +18,9 @@ import (
 // mirror can go.
 type groupDisplay struct {
 	store Store
+	// core resolves the host's earned-rank consent check when a badge is
+	// drawn (pluginapi.EarnedRankConsent). Nil in tests: no gate.
+	core *core.Core
 }
 
 var _ pluginapi.GroupDisplay = (*groupDisplay)(nil)
@@ -48,6 +52,10 @@ func (d *groupDisplay) BadgesForBatch(ctx context.Context, userIDs []int64) (map
 	for i := range groups {
 		byID[groups[i].ID] = &groups[i]
 	}
+	consent, err := earnedConsent(ctx, d.core, members, byID)
+	if err != nil {
+		return nil, err
+	}
 
 	out := map[int64][]pluginapi.Badge{}
 	order := map[int64][]int{} // parallel sort keys: the group's sort_order
@@ -58,6 +66,10 @@ func (d *groupDisplay) BadgesForBatch(ctx context.Context, userIDs []int64) (map
 		if !ok || !g.Visible {
 			continue
 		}
+		// An earned rank shows only for a member who agreed to show it.
+		if g.Kind == "earned" && consent != nil && !consent[int64(m.UserID)] {
+			continue
+		}
 		uid := int64(m.UserID)
 		out[uid] = append(out[uid], pluginapi.Badge{
 			Slug: g.Slug, Name: g.Name, Color: g.Color,
@@ -66,6 +78,8 @@ func (d *groupDisplay) BadgesForBatch(ctx context.Context, userIDs []int64) (map
 			// profile and admin pages render "expires <date>" beside the badge,
 			// and a permanent membership carries nil rather than a zero time.
 			ExpiresAt: m.ExpiresAt,
+			Kind:      g.Kind,
+			Since:     m.GrantedAt,
 		})
 		order[uid] = append(order[uid], g.SortOrder)
 	}
@@ -117,4 +131,35 @@ func (d *groupDisplay) Catalog(ctx context.Context) ([]pluginapi.Badge, error) {
 		})
 	}
 	return out, nil
+}
+
+// earnedConsent asks the host which of these members agreed to show an earned
+// rank, and only about members who hold one. Nil means "no gate" (the host
+// registered no consent check), which callers read as consent.
+func earnedConsent(ctx context.Context, c *core.Core, members []Member, byID map[int]*Group) (map[int64]bool, error) {
+	check, ok := pluginapi.LookupEarnedRankConsent(c)
+	if !ok {
+		return nil, nil
+	}
+	var ids []int64
+	seen := map[int64]bool{}
+	for _, m := range members {
+		g, ok := byID[m.GroupID]
+		if !ok || g.Kind != "earned" || seen[int64(m.UserID)] {
+			continue
+		}
+		seen[int64(m.UserID)] = true
+		ids = append(ids, int64(m.UserID))
+	}
+	if len(ids) == 0 {
+		return map[int64]bool{}, nil
+	}
+	got, err := check(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	if got == nil {
+		got = map[int64]bool{}
+	}
+	return got, nil
 }

@@ -137,6 +137,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 		Nav:         core.NavHint{Group: "Account"},
 		Render:      p.page,
 		Actions: map[string]func(*gin.Context) (template.HTML, error){
+			"save":       p.save,
 			"equip":      p.equip,
 			"wear-title": p.wearTitle,
 		},

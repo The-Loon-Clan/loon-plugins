@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/the-loon-clan/loon-plugins/pluginapi"
+	"github.com/the-loon-clan/loon/core"
 )
 
 func widgetPlugin(t *testing.T) (*Plugin, *MemStore) {
@@ -229,5 +230,31 @@ func TestGroupRosterSelection(t *testing.T) {
 	// everything — a typo must not publish the whole membership.
 	if got := render("no-such-group"); strings.TrimSpace(got) != "" {
 		t.Errorf("an unknown config rendered %q", got)
+	}
+}
+
+// The roster lists an earned (uploader) rank's members only if they opted in
+// to showing it (pluginapi.EarnedRankConsent); other kinds are unaffected.
+func TestGroupRosterHonoursEarnedConsent(t *testing.T) {
+	p, st := widgetPlugin(t)
+	staff := seedGroup(t, st, &Group{Name: "Sysop", Slug: "sysop", Kind: "assigned", Visible: true})
+	earned := seedGroup(t, st, &Group{Name: "Uploader", Slug: "uploader", Kind: "earned", Visible: true})
+	seedRoster(t, st, staff, map[int]string{1: "alice"})
+	seedRoster(t, st, earned, map[int]string{2: "bob", 3: "dana"})
+	c := &core.Core{}
+	if err := c.Register(pluginapi.EarnedRankConsentName, pluginapi.EarnedRankConsent(
+		func(_ context.Context, ids []int64) (map[int64]bool, error) {
+			return map[int64]bool{3: true}, nil
+		})); err != nil {
+		t.Fatal(err)
+	}
+	p.core = c
+	got, err := p.renderGroupRoster(testGinContext(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(got)
+	if !strings.Contains(page, "dana") || strings.Contains(page, "bob") || !strings.Contains(page, "alice") {
+		t.Errorf("roster = %s; want dana (opted in) and alice (staff), not bob", page)
 	}
 }

@@ -2,7 +2,6 @@ package cosmetics
 
 import (
 	"bytes"
-	"context"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -14,39 +13,29 @@ import (
 	"github.com/the-loon-clan/loon-plugins/pluginapi"
 )
 
-// effectVM is one entry in a slot's list.
-type effectVM struct {
-	Slug        string
-	Label       string
-	Description string
-	Class       string
-	Tinted      bool
-	Animated    bool
-
-	// Owned and Worn drive the controls. Separate because the page shows the
-	// WHOLE catalogue for a slot, not just what you have: a page listing only
-	// your purchases sells nothing, and nobody can choose between eight effects
-	// from eight names.
-	Owned   bool
-	Worn    bool
-	Expires *time.Time
+// czItem is one choice on the Appearance page: an owned effect or title, or
+// "None".
+type czItem struct {
+	Value    string // the slug, "" for None
+	Label    string
+	Class    string // the effect's class for the preview
+	Rarity   string // titles only
+	Note     string // "Got 3 Dec 2026", "Yours until 9 Jan 2027"
+	Tinted   bool
+	Animated bool
+	Selected bool
 }
 
-// slotVM is one section of the page.
-type slotVM struct {
-	Slot    string
-	Label   string
-	Effects []effectVM
-	// Wearing is whether anything is on, which is the only thing the
-	// "wear nothing" control needs to know.
-	Wearing bool
-}
-
-// titleVM is one catalogue title on the member's page: the ones they hold
-// can be worn, the rest say how to get them.
-type titleVM struct {
-	Slug, Text, Rarity, Description string
-	Held, Worn                      bool
+// czTab is one category of the Appearance page (operator, 2026-12-10: "list
+// what you have, but like the store"). Field is the form field the choice is
+// saved under: "fx-<slot>" for an effect slot, "title" for the worn title.
+type czTab struct {
+	Key, Label, Field string
+	// Shape is how a card previews: name (the member's name), title, avatar,
+	// ground.
+	Shape string
+	Items []czItem // None first, then what the member owns
+	Count int      // owned, for the tab's count
 }
 
 func (p *Plugin) page(c *gin.Context) (template.HTML, error) {
@@ -66,28 +55,79 @@ func (p *Plugin) page(c *gin.Context) (template.HTML, error) {
 		have[o.Slug] = o
 	}
 
-	slots := make([]slotVM, 0, len(pluginapi.Slots))
+	worn := map[string]string{}
 	for _, slot := range pluginapi.Slots {
-		worn, err := p.st.EquippedBy(ctx, u.ID, slot)
+		w, err := p.st.EquippedBy(ctx, u.ID, slot)
 		if err != nil {
 			return "", err
 		}
-		vm := slotVM{Slot: slot, Label: pluginapi.SlotLabel(slot), Wearing: worn != ""}
-		for _, e := range pluginapi.EffectsFor(slot) {
-			o, mine := have[e.Slug]
-			vm.Effects = append(vm.Effects, effectVM{
-				Slug: e.Slug, Label: e.Label, Description: e.Description,
-				Class:  pluginapi.EffectClass(e.Slug),
-				Tinted: e.Tinted, Animated: e.Animated,
-				Owned: mine, Worn: e.Slug == worn, Expires: o.ExpiresAt,
-			})
-		}
-		slots = append(slots, vm)
+		worn[slot] = w
 	}
 
-	titles, wearingTitle, toCollect, err := p.titleChoices(ctx, u.ID)
+	effectTab := func(slot, key, label, shape string) czTab {
+		t := czTab{Key: key, Label: label, Field: "fx-" + slot, Shape: shape}
+		t.Items = append(t.Items, czItem{Label: "None", Note: "The site's default look", Selected: worn[slot] == ""})
+		for _, e := range pluginapi.EffectsFor(slot) {
+			o, mine := have[e.Slug]
+			if !mine {
+				continue
+			}
+			note := "Yours for good"
+			if o.ExpiresAt != nil {
+				note = "Yours until " + o.ExpiresAt.Format("2 Jan 2006")
+			} else if !o.GrantedAt.IsZero() {
+				note = "Got " + o.GrantedAt.Format("2 Jan 2006")
+			}
+			t.Items = append(t.Items, czItem{
+				Value: e.Slug, Label: e.Label, Class: pluginapi.EffectClass(e.Slug),
+				Note: note, Tinted: e.Tinted, Animated: e.Animated, Selected: worn[slot] == e.Slug,
+			})
+			t.Count++
+		}
+		return t
+	}
+
+	titles, err := p.st.ListTitles(ctx, false)
 	if err != nil {
 		return "", err
+	}
+	held, err := p.st.HeldTitles(ctx, u.ID)
+	if err != nil {
+		return "", err
+	}
+	wornTitle, err := p.st.WornTitle(ctx, u.ID)
+	if err != nil {
+		return "", err
+	}
+	titleTab := czTab{Key: "titles", Label: "Title", Field: "title", Shape: "title"}
+	titleTab.Items = append(titleTab.Items, czItem{Label: "None", Note: "No title under your name", Selected: wornTitle == ""})
+	var wearing czItem
+	for _, d := range titles {
+		h, mine := held[d.Slug]
+		if !mine {
+			continue
+		}
+		it := czItem{Value: d.Slug, Label: d.Text, Rarity: d.Rarity,
+			Note: "Got " + h.GrantedAt.Format("2 Jan 2006"), Selected: d.Slug == wornTitle}
+		if it.Selected {
+			wearing = it
+		}
+		titleTab.Items = append(titleTab.Items, it)
+		titleTab.Count++
+	}
+
+	tabs := []czTab{
+		effectTab(pluginapi.SlotName, "name", "Name style", "name"),
+		titleTab,
+		effectTab(pluginapi.SlotTitle, "title-style", "Title style", "title"),
+		effectTab(pluginapi.SlotAvatar, "avatar", "Avatar frame", "avatar"),
+		effectTab(pluginapi.SlotProfile, "ground", "Background", "ground"),
+	}
+	cls := func(slot string) string {
+		if worn[slot] == "" {
+			return ""
+		}
+		return pluginapi.EffectClass(worn[slot])
 	}
 
 	return p.render("cosmetics_page.html", map[string]any{
@@ -95,13 +135,54 @@ func (p *Plugin) page(c *gin.Context) (template.HTML, error) {
 		// The viewer's OWN name in every preview, because a swatch of the word
 		// "Sparkle" tells you nothing about what your name will look like — and
 		// the length of a name is most of how an effect reads.
-		"Name":         u.Username,
-		"Slots":        slots,
-		"Titles":       titles,
-		"WearingTitle": wearingTitle,
-		"ToCollect":    toCollect,
-		"Err":          c.Query("err"),
+		"Name":        u.Username,
+		"Tabs":        tabs,
+		"Title":       wearing,
+		"NameClass":   cls(pluginapi.SlotName),
+		"TitleClass":  cls(pluginapi.SlotTitle),
+		"AvatarClass": cls(pluginapi.SlotAvatar),
+		"GroundClass": cls(pluginapi.SlotProfile),
+		"Err":         c.Query("err"),
+		"Saved":       c.Query("saved") == "1",
 	})
+}
+
+// save applies every choice on the Appearance page at once: each effect slot
+// and the worn title. Each is checked against what the member holds by the
+// store (Equip and WearTitle refuse anything else), so a forged value changes
+// nothing.
+func (p *Plugin) save(c *gin.Context) (template.HTML, error) {
+	u, ok := p.core.Auth.CurrentUser(c)
+	if !ok || u == nil {
+		c.Redirect(http.StatusSeeOther, "/login")
+		return "", nil
+	}
+	ctx := c.Request.Context()
+	refused := false
+	for _, slot := range pluginapi.Slots {
+		v, sent := c.GetPostForm("fx-" + slot)
+		if !sent {
+			continue
+		}
+		ok, err := p.st.Equip(ctx, u.ID, slot, strings.TrimSpace(v))
+		if err != nil {
+			return "", err
+		}
+		refused = refused || !ok
+	}
+	if v, sent := c.GetPostForm("title"); sent {
+		ok, err := p.st.WearTitle(ctx, u.ID, strings.TrimSpace(v))
+		if err != nil {
+			return "", err
+		}
+		refused = refused || !ok
+	}
+	if refused {
+		c.Redirect(http.StatusSeeOther, pagePath+"?err=notowned")
+		return "", nil
+	}
+	c.Redirect(http.StatusSeeOther, pagePath+"?saved=1")
+	return "", nil
 }
 
 // equip puts one on or takes it off.
@@ -156,34 +237,6 @@ func knownSlot(slot string) bool {
 		}
 	}
 	return false
-}
-
-// titleChoices is every active catalogue title, held ones first, whether the
-// member wears any, and how many they have still to collect.
-func (p *Plugin) titleChoices(ctx context.Context, userID int64) ([]titleVM, bool, int, error) {
-	all, err := p.st.ListTitles(ctx, false)
-	if err != nil {
-		return nil, false, 0, err
-	}
-	held, err := p.st.HeldTitles(ctx, userID)
-	if err != nil {
-		return nil, false, 0, err
-	}
-	worn, err := p.st.WornTitle(ctx, userID)
-	if err != nil {
-		return nil, false, 0, err
-	}
-	var mine, rest []titleVM
-	for _, d := range all {
-		vm := titleVM{Slug: d.Slug, Text: d.Text, Rarity: d.Rarity, Description: d.Description}
-		if _, ok := held[d.Slug]; ok {
-			vm.Held, vm.Worn = true, d.Slug == worn
-			mine = append(mine, vm)
-			continue
-		}
-		rest = append(rest, vm)
-	}
-	return append(mine, rest...), worn != "", len(rest), nil
 }
 
 // wearTitle puts a held title on, or takes the title off (an empty slug).

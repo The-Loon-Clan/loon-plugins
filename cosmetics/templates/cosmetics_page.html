@@ -1,167 +1,143 @@
-{{/* A member's appearance: four slots, and the title.
+{{/* Customize profile: the Appearance page (operator, 2026-12-10: "list
+     what you have, but like the store").
 
-     Each slot lists its WHOLE catalogue, each entry drawn as it will actually
-     look, with YOUR name in it — because a page listing only your purchases
-     sells nothing, and nobody can choose between eight effects from eight
-     names. The preview IS the description; the sentence under it is a caption.
+     A live preview of how you look, then a tab per category listing ONLY what
+     you own, each drawn the way the store draws it, with None first. One form:
+     pick across the tabs, then Save applies everything at once (POST
+     /p/cosmetics/save); Undo puts back what is saved. The store is one click
+     away for everything you do not own yet.
 
-     Your own name rather than a sample word, because the length and the letters
-     are most of how an effect reads: "Sparkle" set in sparkles tells you
-     nothing about what a nine-character username looks like in a table row. */}}
+     The fragment owns its layout (the host shell adds no container), so open
+     one. Under the account tab strip the host widens it to the strip's tier. */}}
+<div class="container mt-4 page-narrow cz">
 
-{{/* The fragment owns its page layout (the host shell deliberately adds no
-     container so full-bleed pages like chat stay possible), so open one —
-     same tier as the store, which this page is the other half of. Both
-     hosts define the .container/.page-narrow pair. */}}
-<div class="container mt-4 page-narrow">
-<section class="panelV2 mb-4">
-    <header class="panel__header">
-        <h2 class="panel__heading">
-            <svg class="icon panel__heading-icon" aria-hidden="true"><use href="#star"></use></svg>
-            How you look
-        </h2>
-    </header>
-    <div class="panel__body">
-        {{if .Err}}
-        <p class="notice notice--warning">
-            <svg class="icon notice__icon" aria-hidden="true"><use href="#info"></use></svg>
-            <span>
-                {{if eq .Err "notowned"}}You do not own that. Buy it in the shop first — or it may have run out while this page was open.
-                {{else if eq .Err "unknown"}}That does not go there.
-                {{else if eq .Err "nottitle"}}You do not have that title yet.
-                {{else}}That did not work.{{end}}
-            </span>
-        </p>
-        {{end}}
-        <p class="m-0 text-muted">
-            One per slot, and you can switch whenever you like. Effects show wherever
-            you appear — listings, comments, the forum.
-        </p>
+<header class="cz-head">
+    <div>
+        <h2 class="cz-head__title">Customize profile</h2>
+        <p class="cz-head__lede">Choose what your profile shows. Only items you own are listed.</p>
     </div>
+    <a class="button button--outlined" href="/store"><svg class="icon" aria-hidden="true"><use href="#store"></use></svg>Get more in the store</a>
+</header>
+
+{{if .Err}}
+<p class="notice notice--warning">
+    <svg class="icon notice__icon" aria-hidden="true"><use href="#info"></use></svg>
+    <span>
+        {{if eq .Err "notowned"}}Some of that is not yours any more, so it was left as it was. It may have run out while this page was open.
+        {{else if eq .Err "nottitle"}}You do not have that title yet.
+        {{else if eq .Err "unknown"}}That does not go there.
+        {{else}}That did not work.{{end}}
+    </span>
+</p>
+{{end}}
+{{if .Saved}}
+<p class="notice notice--success">
+    <svg class="icon notice__icon" aria-hidden="true"><use href="#check"></use></svg>
+    <span>Saved. Your profile shows it now.</span>
+</p>
+{{end}}
+
+<form method="post" action="/p/cosmetics/save" class="cz-form" data-cz>
+<input type="hidden" name="_csrf" value="{{.CSRF}}">
+
+<section class="panelV2 mb-4 cz-preview">
+    <header class="panel__header">
+        <h2 class="panel__heading">Preview</h2>
+        <div class="panel__actions"><span class="text-muted small">This is your profile now</span></div>
+    </header>
+    <div class="panel__body cz-preview__body">
+        <div class="fx-ground {{.GroundClass}} cz-preview__ground" data-cz-show="fx-profile">
+            <span class="fx-frame-host {{.AvatarClass}} cz-preview__avatar" data-cz-show="fx-avatar"><span class="avatar avatar--round poster--h0"><span class="avatar__fallback">{{firstRune .Name}}</span></span></span>
+            <div class="cz-preview__who">
+                <strong class="cz-preview__name {{.NameClass}}" data-cz-show="fx-name">{{.Name}}</strong>
+                {{/* The title line: its words and colour from the Title tab,
+                     its effect from the Title style tab. */}}
+                <span class="cz-preview__title{{with .Title.Rarity}} title-rarity-{{.}}{{end}} {{.TitleClass}}" data-cz-title data-cz-show="fx-title">{{.Title.Label}}</span>
+            </div>
+        </div>
+    </div>
+    <footer class="cz-preview__foot">
+        <span class="text-muted small">What you save shows on your profile at once.</span>
+        <span class="cz-preview__buttons">
+            <button type="reset" class="button button--outlined">Undo changes</button>
+            <button type="submit" class="button button--filled">Save</button>
+        </span>
+    </footer>
 </section>
 
-{{/* ------------------------------------------------------------------ title
-     The titles you hold, one to wear or none, and the rest of the catalogue
-     with how to get each. Coloured by rarity (title-rarity-*, host CSS). */}}
-<section class="panelV2 mb-4" id="titles">
-    <header class="panel__header">
-        <h2 class="panel__heading">
-            <svg class="icon panel__heading-icon" aria-hidden="true"><use href="#tag"></use></svg>
-            Your title
-        </h2>
-    </header>
-    <div class="panel__body">
-        {{if .Titles}}
-        <form method="post" action="/p/cosmetics/wear-title" class="title-pick">
-            <input type="hidden" name="_csrf" value="{{.CSRF}}">
-            <label class="title-pick__opt">
-                <input type="radio" name="slug" value=""{{if not .WearingTitle}} checked{{end}}>
-                <span class="title-pick__text text-muted">No title</span>
-            </label>
-            {{range .Titles}}{{if .Held}}
-            <label class="title-pick__opt">
-                <input type="radio" name="slug" value="{{.Slug}}"{{if .Worn}} checked{{end}}>
-                <span class="title-pick__text title-rarity-{{.Rarity}}">{{.Text}}</span>
-                <span class="title-pick__rarity">{{.Rarity}}</span>
-            </label>
-            {{end}}{{end}}
-            <button class="form__button form__button--filled" type="submit">Wear</button>
-        </form>
-        {{if .ToCollect}}
-        <h3 class="title-pick__sub">Still to collect</h3>
-        <ul class="title-locked">
-            {{range .Titles}}{{if not .Held}}
-            <li><span class="title-rarity-{{.Rarity}}">{{.Text}}</span>{{with .Description}} <span class="text-muted">&middot; {{.}}</span>{{end}}</li>
-            {{end}}{{end}}
-        </ul>
-        {{end}}
-        {{else}}
-        <p class="m-0 text-muted">No titles yet. Titles come from achievements, and some are in the <a href="/store">store</a>.</p>
-        {{end}}
-    </div>
-</section>
-
-{{/* ------------------------------------------------------------------ slots */}}
-{{$csrf := .CSRF}}{{$name := .Name}}
-{{range .Slots}}
 <section class="panelV2 mb-4">
-    <header class="panel__header">
-        <h2 class="panel__heading">
-            <svg class="icon panel__heading-icon" aria-hidden="true"><use href="#store"></use></svg>
-            {{.Label}}
-        </h2>
-        {{if .Wearing}}
-        <div class="panel__actions">
-            <form method="post" action="/p/cosmetics/equip">
-                <input type="hidden" name="_csrf" value="{{$csrf}}">
-                <input type="hidden" name="slot" value="{{.Slot}}">
-                {{/* Empty slug is "take it off" — see equip(). */}}
-                <input type="hidden" name="slug" value="">
-                <button class="button button--outlined button--sm" type="submit">Wear nothing</button>
-            </form>
+    <ul class="nav tabs cz-tabs" role="tablist">
+        {{range $i, $t := .Tabs}}
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link{{if eq $i 0}} active{{end}}" data-bs-toggle="tab" data-bs-target="#cz-{{.Key}}" role="tab">{{.Label}} <span class="tab-count">{{.Count}}</span></button>
+        </li>
+        {{end}}
+    </ul>
+    <div class="tab-content panel__body">
+        {{$name := .Name}}
+        {{range $i, $t := .Tabs}}
+        <div class="tab-pane{{if eq $i 0}} show active{{end}}" id="cz-{{.Key}}" role="tabpanel">
+            <div class="cz-grid">
+                {{range .Items}}
+                <label class="cz-card{{if not .Value}} cz-card--none{{end}}">
+                    <input type="radio" class="cz-card__pick" name="{{$t.Field}}" value="{{.Value}}"{{if .Selected}} checked{{end}}
+                           data-class="{{.Class}}" data-text="{{.Label}}" data-rarity="{{.Rarity}}">
+                    <span class="cz-card__check" aria-hidden="true"><svg class="icon"><use href="#check"></use></svg></span>
+                    <span class="cz-card__preview">
+                        {{if not .Value}}<span class="cz-card__none">None</span>
+                        {{else if eq $t.Shape "avatar"}}<span class="fx-frame-host {{.Class}}"><span class="avatar avatar--round poster--h0"><span class="avatar__fallback">{{firstRune $name}}</span></span></span>
+                        {{else if eq $t.Shape "ground"}}<span class="fx-ground {{.Class}}"><span class="fx-ground__card">{{$name}}</span></span>
+                        {{else if and (eq $t.Shape "title") .Rarity}}<span class="cz-card__titletext title-rarity-{{.Rarity}}">{{.Label}}</span>
+                        {{else}}<span class="fx-preview {{.Class}}">{{$name}}</span>{{end}}
+                    </span>
+                    <span class="cz-card__body">
+                        <strong class="cz-card__label">{{.Label}}</strong>
+                        {{if .Rarity}}<span class="badge bg-rarity-{{.Rarity}} cz-card__rarity">{{.Rarity}}</span>{{end}}
+                        <span class="cz-card__note">{{.Note}}</span>
+                        {{if or .Tinted .Animated}}<span class="cz-card__tags">{{if .Tinted}}<span class="tag tag--sm">Own colour</span>{{end}}{{if .Animated}}<span class="tag tag--sm">Moves</span>{{end}}</span>{{end}}
+                    </span>
+                </label>
+                {{end}}
+                {{if not .Count}}
+                <a class="cz-card cz-card--shop" href="/store">
+                    <span class="cz-card__preview"><svg class="icon" aria-hidden="true"><use href="#store"></use></svg></span>
+                    <span class="cz-card__body"><strong class="cz-card__label">Nothing here yet</strong><span class="cz-card__note">{{if eq .Key "titles"}}Titles come from achievements, and some are in the store.{{else}}Find one in the store.{{end}}</span></span>
+                </a>
+                {{end}}
+            </div>
         </div>
         {{end}}
-    </header>
-    <div class="panel__body">
-        {{$slot := .Slot}}
-        <ul class="fx-list">
-            {{range .Effects}}
-            <li class="fx-card{{if .Worn}} fx-card--worn{{end}}">
-                {{/* The preview. What is drawn depends on the slot, because an
-                     avatar frame around the word "bob" would demonstrate
-                     nothing — each sample is the shape the effect actually
-                     lands on. */}}
-                <div class="fx-card__preview">
-                    {{if eq $slot "avatar"}}
-                    {{/* The frame class on a WRAPPER: .avatar clips, and the
-                         animated frames draw outside it on pseudo-elements. */}}
-                    <span class="fx-frame-host {{.Class}}"><span class="avatar avatar--round poster--h0"><span class="avatar__fallback">{{firstRune $name}}</span></span></span>
-                    {{else if eq $slot "profile"}}
-                    <span class="fx-ground {{.Class}}"><span class="fx-ground__card">{{$name}}</span></span>
-                    {{else}}
-                    <span class="fx-preview {{.Class}}">{{$name}}</span>
-                    {{end}}
-                </div>
-
-                <div class="fx-card__body">
-                    <div class="fx-card__head">
-                        <strong class="fx-card__label">{{.Label}}</strong>
-                        {{/* Said out loud, both of them. "Replaces the colour"
-                             is the one thing somebody with an earned rank
-                             colour needs to know BEFORE buying, and "moves" is
-                             what stops a still-looking preview on a
-                             reduced-motion machine reading as broken. */}}
-                        {{if .Tinted}}<span class="tag tag--sm">Own colour</span>{{end}}
-                        {{if .Animated}}<span class="tag tag--sm">Moves</span>{{end}}
-                    </div>
-                    <p class="fx-card__desc">{{.Description}}</p>
-                    {{if and .Owned .Expires}}
-                    <p class="fx-card__expiry small text-muted">Yours until {{date .Expires}}</p>
-                    {{end}}
-                </div>
-
-                <div class="fx-card__action">
-                    {{if .Worn}}
-                    <span class="tag tag--success">Wearing</span>
-                    {{else if .Owned}}
-                    <form method="post" action="/p/cosmetics/equip">
-                        <input type="hidden" name="_csrf" value="{{$csrf}}">
-                        <input type="hidden" name="slot" value="{{$slot}}">
-                        <input type="hidden" name="slug" value="{{.Slug}}">
-                        <button class="button button--filled button--sm" type="submit">Wear</button>
-                    </form>
-                    {{else}}
-                    {{/* Not owned. A link to the shop rather than a disabled
-                         button: "you cannot have this" is a dead end, and the
-                         next thing the member wants is the page that sells
-                         it. */}}
-                    <a class="button button--outlined button--sm" href="/store">Shop</a>
-                    {{end}}
-                </div>
-            </li>
-            {{end}}
-        </ul>
     </div>
 </section>
-{{end}}
+</form>
+
+{{/* The live preview: picking a card shows it in the preview above before
+     you save; Undo (the form's reset) puts the saved look back. Vanilla and
+     inline: no framework, no build step. The effect classes swap on the
+     element marked data-cz-show="<field>"; the title's words and colour come
+     from the Title tab's card. */}}
+<script>
+(function () {
+  var form = document.querySelector('[data-cz]');
+  if (!form) return;
+  var fxClasses = function (el) { return Array.prototype.slice.call(el.classList).filter(function (c) { return c.indexOf('fx-') === 0 && c !== 'fx-frame-host' && c !== 'fx-ground'; }); };
+  function sync() {
+    form.querySelectorAll('[data-cz-show]').forEach(function (el) {
+      var picked = form.querySelector('input[name="' + el.dataset.czShow + '"]:checked');
+      if (!picked) return;
+      fxClasses(el).forEach(function (c) { el.classList.remove(c); });
+      if (picked.dataset.class) el.classList.add(picked.dataset.class);
+    });
+    var t = form.querySelector('input[name="title"]:checked'), line = form.querySelector('[data-cz-title]');
+    if (t && line) {
+      line.textContent = t.value ? t.dataset.text : '';
+      Array.prototype.slice.call(line.classList).forEach(function (c) { if (c.indexOf('title-rarity-') === 0) line.classList.remove(c); });
+      if (t.dataset.rarity) line.classList.add('title-rarity-' + t.dataset.rarity);
+    }
+  }
+  form.addEventListener('change', sync);
+  form.addEventListener('reset', function () { setTimeout(sync, 0); });
+})();
+</script>
+
 </div>

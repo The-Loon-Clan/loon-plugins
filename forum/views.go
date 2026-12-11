@@ -56,6 +56,11 @@ func parseTemplates() {
 		"memberTitle": func(name string) pluginapi.Title {
 			return pluginapi.MemberTitle(fxCore, name)
 		},
+		// Their rank and how long they have held it, beside the title.
+		// Nil-degrades to no badge without a ranks plugin.
+		"rankTenure": func(userID int) pluginapi.Tenure {
+			return pluginapi.RankTenure(fxCore, int64(userID))
+		},
 
 		// The rest are pure and are reimplemented rather than crossed. The
 		// rule this follows: a helper crosses the seam when the two copies

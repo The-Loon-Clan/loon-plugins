@@ -130,6 +130,7 @@
                          rarity colour (title-rarity-*, host CSS). */}}
                     {{$t := memberTitle .Username}}
                     {{with $t.Text}}<span class="forum-post-author-title title-rarity-{{$t.Rarity}}{{if $t.FX}} {{$t.FX}}{{end}}">{{.}}</span>{{end}}
+                    {{with rankTenure .UserID}}{{if .Name}}<span class="rank-tenure badge bg-{{.Color}}" title="{{.Name}}{{if .Lifetime}}, for life{{else if not .Since.IsZero}}, held since {{.Since.Format "2 Jan 2006"}}{{end}}"><svg class="icon" aria-hidden="true"><use href="#{{if .Lifetime}}star{{else}}clock{{end}}"></use></svg>{{.Name}}{{with .Short}} &middot; {{.}}{{end}}</span>{{end}}{{end}}
                     {{if eq .UserID $.Thread.UserID}}<span class="forum-post-op-badge">Original poster</span>{{end}}
                     {{/* The mod branch was missing, so a moderator fell to the
                          default and was labelled "Member" -- worse than no badge,

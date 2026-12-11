@@ -143,8 +143,24 @@ func (p *Plugin) renderGroupRoster(gc *gin.Context, cfg string) (template.HTML, 
 	if err != nil {
 		return "", err
 	}
+	// Earned ranks list only members who agreed to show theirs.
+	kinds := map[int]*Group{}
+	for i := range wanted {
+		kinds[wanted[i].ID] = &wanted[i]
+	}
+	asMembers := make([]Member, 0, len(roster))
+	for _, m := range roster {
+		asMembers = append(asMembers, Member{UserID: m.UserID, GroupID: m.GroupID})
+	}
+	consent, err := earnedConsent(ctx, p.core, asMembers, kinds)
+	if err != nil {
+		return "", err
+	}
 	byGroup := map[int][]RosterMember{}
 	for _, m := range roster {
+		if g := kinds[m.GroupID]; g != nil && g.Kind == "earned" && consent != nil && !consent[int64(m.UserID)] {
+			continue
+		}
 		byGroup[m.GroupID] = append(byGroup[m.GroupID], m)
 	}
 

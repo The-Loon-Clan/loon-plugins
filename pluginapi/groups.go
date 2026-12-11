@@ -50,6 +50,14 @@ type Badge struct {
 	// Zero on a Catalog() badge: a catalog entry describes the group, not
 	// anyone's membership of it.
 	ExpiresAt *time.Time
+	// Kind is the group's kind: paid, earned or assigned. Lets a caller say
+	// "for life" of a permanent PAID rank (a lifetime rank) without saying it
+	// of a staff group.
+	Kind string
+	// Since is when the membership behind this badge began. A renewal stacks
+	// onto the same membership and keeps it; a lapse ends it, so this is how
+	// long the member has held the rank without a break. Zero when unknown.
+	Since time.Time
 }
 
 // GroupDisplay resolves the badges a user should be shown.
