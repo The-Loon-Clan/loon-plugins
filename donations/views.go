@@ -32,8 +32,9 @@ func parseTemplates() error {
 		"relativeTime": func(v any) string { return deps.RelativeTime(v) },
 		// What this deployment calls itself. A function rather than a view-model
 		// field because both pages want it and neither VM is shared.
-		"site":    siteName,
-		"siteCap": siteNameCap,
+		"site":     siteName,
+		"siteCap":  siteNameCap,
+		"costIcon": costIcon,
 		// Exact copies of the host FuncMap entries these pages rendered
 		// with — parity is the lift's contract. All pure; none can drift
 		// toward a silently wrong answer.
@@ -141,6 +142,16 @@ type donatePageVM struct {
 	// gives none (the line is then said without numbers).
 	ImpactMembers   int64
 	ImpactDownloads int64
+	// Err / OK are the codes a redirect back carries (?err= / ?ok=); the
+	// template holds the words.
+	Err, OK string
+	// The vertical tier track: the tiers against what the signed-in viewer
+	// has donated, and the next one up. Donated is 0 for a visitor.
+	TierSteps []tierStep
+	Donated   float64
+	TierNext  *tierStep
+	ToNext    float64
+	SignedIn  bool
 }
 
 // adminDonateVM mirrors the AdminDonatePage handler's data, key for key.
@@ -215,4 +226,29 @@ func commas(n int64) string {
 		return "-" + b.String()
 	}
 	return b.String()
+}
+
+// costIcon picks a host sprite id for a cost line by what its label says,
+// so an operator's own labels ("Mail Server", "Storage Server") get a fitting
+// icon instead of the emoji guesses that used to fall through to a dollar
+// note. Host sprite ids: a missing one draws nothing, never a broken page.
+func costIcon(label string) string {
+	l := strings.ToLower(label)
+	switch {
+	case strings.Contains(l, "mail"):
+		return "envelope"
+	case strings.Contains(l, "domain"), strings.Contains(l, "dns"):
+		return "globe"
+	case strings.Contains(l, "backup"), strings.Contains(l, "storage"), strings.Contains(l, "database"):
+		return "database"
+	case strings.Contains(l, "usenet"), strings.Contains(l, "newsgroup"):
+		return "download"
+	case strings.Contains(l, "cloudflare"), strings.Contains(l, "cdn"), strings.Contains(l, "vpn"), strings.Contains(l, "security"):
+		return "shield"
+	case strings.Contains(l, "dev"), strings.Contains(l, "tool"):
+		return "code"
+	case strings.Contains(l, "server"), strings.Contains(l, "host"), strings.Contains(l, "vps"):
+		return "server"
+	}
+	return "coin"
 }

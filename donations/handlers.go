@@ -310,6 +310,14 @@ func (h *Handlers) DonatePage(c *gin.Context) {
 
 	tipJarGoals := loadTipJarGoals(c, h)
 	live := perksLive(ctx, h.deps.Settings)
+	tiers := donorTiers(ctx, h.deps.Settings)
+	var donated float64
+	viewer, signedIn := h.auth.CurrentUser(c)
+	if signedIn {
+		donated, _ = h.store.DonatedTotal(ctx, int(viewer.ID))
+	}
+	steps := tierTrack(tiers, donated)
+	next, toNext := nextTier(steps, donated)
 	var members, downloads int64
 	if h.deps.Impact != nil {
 		members, downloads = h.deps.Impact(ctx)
@@ -328,7 +336,12 @@ func (h *Handlers) DonatePage(c *gin.Context) {
 			TotalYearlyUSD:  totalYearlyUSD,
 			TotalAnnualUSD:  totalAnnualUSD,
 			TipJarGoals:     tipJarGoals,
-			Tiers:           donorTiers(ctx, h.deps.Settings),
+			Tiers:           tiers,
+			TierSteps:       steps,
+			Donated:         donated,
+			TierNext:        next,
+			ToNext:          toNext,
+			SignedIn:        signedIn,
 			Packages:        pkgViews,
 			FundedPackages:  fundedPkgs,
 			PerksLive:       live,
@@ -336,5 +349,7 @@ func (h *Handlers) DonatePage(c *gin.Context) {
 			AllPerksLive:    len(live) == len(donorPerkKeys),
 			ImpactMembers:   members,
 			ImpactDownloads: downloads,
+			Err:             c.Query("err"),
+			OK:              c.Query("ok"),
 		})
 }

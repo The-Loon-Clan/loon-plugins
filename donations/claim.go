@@ -210,3 +210,79 @@ func absSiteURL(c *gin.Context, path string) string {
 	}
 	return scheme + "://" + host + path
 }
+
+// donateMin and donateMax bound the Donate button's amount, in USD. A floor
+// so a typo of 0 does not open an invoice for nothing; a ceiling so a slipped
+// key does not open one for a fortune.
+const (
+	donateMin = 1.0
+	donateMax = 10000.0
+)
+
+// parseDonateAmount reads the Donate form's amount: dollars, up to two
+// decimals, inside the bounds. ok is false for anything else.
+func parseDonateAmount(raw string) (float64, bool) {
+	raw = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw), "$"))
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil || v < donateMin || v > donateMax {
+		return 0, false
+	}
+	return float64(int64(v*100+0.5)) / 100, true
+}
+
+// Checkout is the donate page's Donate button (operator, 2026-12-11: "Send
+// a Donation, that could be a button Donate"): an invoice for the amount the
+// donor typed, through the same BTCPay path as a package claim, minus the
+// package. The webhook credits it like any donation (package_id is optional
+// there), to the signed-in member when there is one.
+func (h *Handlers) Checkout(c *gin.Context) {
+	ctx := c.Request.Context()
+	if !h.deps.IsDonateEnabled() {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	amount, ok := parseDonateAmount(c.PostForm("amount"))
+	if !ok {
+		c.Redirect(http.StatusFound, "/help/donate?err=donate-amount")
+		return
+	}
+	base, _ := h.deps.Settings.GetSetting(ctx, "btcpay_url")
+	storeID, _ := h.deps.Settings.GetSetting(ctx, "btcpay_store_id")
+	apiKey, _ := h.deps.Settings.GetSetting(ctx, "btcpay_api_key")
+	base = strings.TrimRight(strings.TrimSpace(base), "/")
+	storeID = strings.TrimSpace(storeID)
+	apiKey = strings.TrimSpace(apiKey)
+	if base == "" || storeID == "" || apiKey == "" {
+		h.renderError(c, http.StatusServiceUnavailable,
+			"Donations aren't set up yet",
+			"The payment page isn't configured on this site yet. Please check back soon.")
+		return
+	}
+	meta := map[string]interface{}{}
+	if u, ok := h.auth.CurrentUser(c); ok {
+		meta["site_user_id"] = strconv.FormatInt(u.ID, 10)
+	}
+	if c.PostForm("anonymous") == "1" {
+		meta["anonymous"] = "1"
+	}
+	reqBody := btcpayInvoiceRequest{
+		Amount:   fmt.Sprintf("%.2f", amount),
+		Currency: "USD",
+		Metadata: meta,
+	}
+	reqBody.Checkout.RedirectURL = absSiteURL(c, "/help/donate?ok=donated")
+	resp, err := postBTCPayInvoice(ctx, base, storeID, apiKey, reqBody)
+	if err != nil {
+		log.Printf("donate/checkout: BTCPay invoice create failed: %v", err)
+		h.errs.Report(ctx, "donate/checkout-invoice", err)
+		h.renderError(c, http.StatusBadGateway,
+			"Couldn't reach the payment page right now",
+			"Please try again in a moment.")
+		return
+	}
+	if resp.CheckoutLink == "" {
+		c.Redirect(http.StatusFound, "/help/donate?err=donate-no-checkout")
+		return
+	}
+	c.Redirect(http.StatusFound, resp.CheckoutLink)
+}

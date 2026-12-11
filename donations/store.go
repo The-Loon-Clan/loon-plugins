@@ -25,6 +25,9 @@ type Store interface {
 	GetDonationByTxid(ctx context.Context, txid string) (*Donation, error)
 	ListRecentDonations(ctx context.Context, limit int) ([]*Donation, error)
 	SumDonationsSince(ctx context.Context, since time.Time) (float64, error)
+	// DonatedTotal is a member's lifetime dollars donated (the running total
+	// CreateDonation keeps on the user row); 0 for none.
+	DonatedTotal(ctx context.Context, userID int) (float64, error)
 
 	// Donation packages (migration 261). Each package is a fixed-amount,
 	// limited-stock contribution slot the admin defines; donors claim a

@@ -68,6 +68,18 @@ const donationsCSS = `/* from admin_donate.html */
             .donate-hero-art { display: none; }
             .donate-hero p { max-width: none; }
         }
+        /* The compact banner (2026-12-11): one row, the text and the Donate
+           form side by side, about a third of the old height. */
+        .donate-hero--compact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+                                gap: 1rem 2rem; min-height: 0; padding: 1.25rem 1.75rem; }
+        .donate-hero--compact h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+        .donate-hero--compact p { margin: 0; max-width: 560px; }
+        .donate-hero__form { display: flex; align-items: center; gap: .6rem; margin: 0; }
+        .donate-hero__amount { display: inline-flex; align-items: center; gap: .3rem; padding: 0 .7rem; height: 2.4rem;
+                               border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; background: rgba(0,0,0,0.25); color: #fff; }
+        .donate-hero__amount input { width: 5.5rem; border: 0; background: transparent; color: #fff; font-weight: 700; font-size: 1rem; outline: none; }
+        .donate-hero__form .btn { height: 2.4rem; padding: 0 1.25rem; font-weight: 700; }
+        .donate-hero__funded { color: #86efac !important; font-weight: 600; }
 
         /* ─────────── Goal cards (Monthly / Yearly) ─────────── */
         .goal-card {
@@ -173,6 +185,7 @@ const donationsCSS = `/* from admin_donate.html */
             background: rgba(91,138,245,0.15); color: #85b4ff;
             font-size: 1.1rem; margin-bottom: 0.6rem;
         }
+        .cost-card .cost-icon .icon { width: 1.15rem; height: 1.15rem; }
         .cost-card .cost-title { font-size: 0.92rem; font-weight: 600; color: var(--text-primary); }
         .cost-card .cost-desc { font-size: 0.74rem; color: var(--text-muted); margin: 0.2rem 0 0.6rem; line-height: 1.35; }
         .cost-card .cost-amount {
@@ -436,4 +449,34 @@ const donationsCSS = `/* from admin_donate.html */
         }
         @media (max-width: 600px) { .outro-banner .outro-art { display: none; } }
 
+
+/* The vertical tier track (help_donate.html, 2026-12-11). */
+.tier-track__you { margin: 0 0 1rem; color: var(--text-muted); font-size: 0.88rem; }
+.tier-track__you strong { color: var(--text-primary); }
+.tier-track { list-style: none; margin: 0; padding: 0; }
+.tier-step { --tone: #a3acb9; position: relative; display: grid; grid-template-columns: 2rem minmax(0, 1fr);
+             gap: 0.9rem; padding-bottom: 1.1rem; }
+.tier-step--rare { --tone: #5aa9ff; }
+.tier-step--legendary { --tone: #f5b942; }
+.tier-step--mythic { --tone: #d68cff; }
+/* The top tier: the store's multi-coloured Mythic gradient on the dot's ring
+   and fill, and on the name. */
+.tier-step--prism { --tone: #d68cff; --prism: linear-gradient(135deg, #ff7eb6 0%, #d68cff 50%, #7fd8ff 100%); }
+.tier-step.tier-step--prism .tier-step__dot { border-color: transparent;
+    background: linear-gradient(var(--bg-surface, #141a23), var(--bg-surface, #141a23)) padding-box, var(--prism) border-box; }
+.tier-step.tier-step--prism.is-reached .tier-step__dot { background: var(--prism) border-box; }
+.tier-step--prism .tier-step__name { background: var(--prism); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tier-step__rail { position: absolute; left: calc(1rem - 2px); top: 1.75rem; bottom: 0.1rem; width: 4px;
+                   border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.tier-step__rail > span { display: block; width: 100%; border-radius: 4px; background: var(--tone); }
+.tier-step__dot { position: relative; z-index: 1; display: grid; place-items: center; width: 1.6rem; height: 1.6rem;
+                  margin: 0.05rem auto 0; border-radius: 50%; border: 2px solid var(--tone);
+                  background: var(--bg-surface, #141a23); color: #0f1117; font-size: 0.8rem; font-weight: 800; opacity: 0.55; }
+.tier-step.is-reached .tier-step__dot { background: var(--tone); opacity: 1;
+                                        box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 60%, transparent); }
+.tier-step__body { padding: 0.15rem 0 0; }
+.tier-step__head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+.tier-step__name { font-weight: 700; color: var(--tone); }
+.tier-step__price { font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.tier-step__perks { font-size: 0.8rem; color: var(--text-muted); }
 `

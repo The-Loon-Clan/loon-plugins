@@ -599,13 +599,41 @@ const forumCSS = `/* from community_new_thread.html */
    it are the site's vocabulary and this is not. Wraps, because a title is
    a sentence somebody wrote and this column is narrow. */
 .forum-post-author-title {
-    font-size: 0.68rem;
-    font-style: italic;
+    font-size: 0.72rem;
+    font-weight: 600;
     line-height: 1.25;
-    color: var(--text-muted, #8b90a0);
     max-width: 100%;
     overflow-wrap: anywhere;
 }
+/* A title without a rarity (none should exist, but a host without the
+   catalogue) reads muted; a catalogue title keeps its rarity colour, which
+   this rule used to override because plugin sheets load after the theme. */
+.forum-post-author-title:not([class*="title-rarity-"]) { color: var(--text-muted, #8b90a0); }
+/* The member card's icon row (2026-12-11): boxed icons between two rules,
+   under the name. The donor star's colour is the host's (.donor-star--*). */
+.forum-post-author-icons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem;
+    width: 100%;
+    margin: 0.2rem 0;
+    padding: 0.35rem 0;
+    border-top: 1px solid var(--border, #2a2c36);
+    border-bottom: 1px solid var(--border, #2a2c36);
+}
+.forum-post-author-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 1px solid var(--border, #2a2c36);
+    border-radius: 6px;
+    background: var(--surface-1, rgba(0, 0, 0, 0.15));
+    color: var(--text-muted, #8b90a0);
+}
+.forum-post-author-icon .icon { width: 1rem; height: 1rem; }
+.forum-post-author-role { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
 .forum-post-op-badge {
     font-size: 0.6rem;
     font-weight: 700;

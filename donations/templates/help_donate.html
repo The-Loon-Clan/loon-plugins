@@ -17,21 +17,29 @@
 
     <div class="container mt-4 pb-5 page-wide">
 
-        {{/* ─────────── 1. Hero ─────────── */}}
-        <div class="donate-hero mb-4">
-            <div class="hero-eyebrow">Help</div>
-            <h1>Keep {{site}} running</h1>
-            <p>
-                {{siteCap}} is 100% community-funded.<br>
-                Your support keeps our servers online,<br>
-                our agents running, and the indexer growing.
-            </p>
-            <div class="donate-hero-actions">
-                <a class="btn btn-primary" href="#send-section">♡ Support {{site}} ♡</a>
-                <a class="btn btn-outline" href="#costs-section">📋 View Costs Breakdown</a>
+        {{/* ─────────── 1. Hero: compact, with the Donate button ───────────
+             (operator, 2026-12-11: the banner took too much space, and
+             "Send a Donation" should be a button.) The donor types an
+             amount; POST /donate/checkout opens a BTCPay invoice for it. */}}
+        <div class="donate-hero donate-hero--compact mb-4">
+            <div class="donate-hero__text">
+                <h1>Keep {{site}} running</h1>
+                <p>{{siteCap}} is 100% community-funded. Your support keeps the servers online and the indexer growing.</p>
             </div>
-            <div class="donate-hero-art" aria-hidden="true"></div>
+            {{if .AddressesHidden}}
+            <p class="donate-hero__funded">✓ Every goal is funded, so donations are paused until the next reset. Thank you.</p>
+            {{else}}
+            <form method="POST" action="/donate/checkout" class="donate-hero__form">
+                <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+                <label class="visually-hidden" for="donate-amount">Amount in US dollars</label>
+                <span class="donate-hero__amount"><span aria-hidden="true">$</span><input id="donate-amount" name="amount" type="number" min="1" max="10000" step="1" value="10" required></span>
+                <button type="submit" class="btn btn-primary">♡ Donate</button>
+            </form>
+            {{end}}
         </div>
+        {{if eq .Err "donate-amount"}}<div class="notice notice--warning mb-3"><span>Pick an amount between $1 and $10,000.</span></div>
+        {{else if .Err}}<div class="notice notice--warning mb-3"><span>That didn't go through. Please try again.</span></div>{{end}}
+        {{if .OK}}<div class="notice notice--success mb-3"><span>Thank you! Your donation shows here once the payment confirms.</span></div>{{end}}
 
         {{/* ─────────── 2. Monthly + Yearly goal cards ─────────── */}}
         {{/* Sums every active goal_group's progress into one Monthly + one
@@ -138,9 +146,9 @@
             <div class="col-md-4 col-lg-2">
                 <div class="cost-card">
                     <div class="cost-icon">
-                        {{/* Map known cost labels to an icon emoji. Falls back
-                             to a generic icon for custom labels. */}}
-                        {{if or (eq .Label "Cloudflare") (eq .Label "CDN")}}☁{{else if eq .Label "Dedicated Server"}}🗄{{else if or (eq .Label "Domain & DNS") (eq .Label "Domain")}}🌐{{else if eq .Label "VPN"}}🛡{{else if or (eq .Label "Usenet & API") (eq .Label "Usenet")}}↗{{else if or (eq .Label "Backups & Tools") (eq .Label "Backups")}}💾{{else if eq .Label "Development"}}⚙{{else}}💵{{end}}
+                        {{/* A host sprite icon chosen by what the label says
+                             (costIcon, views.go). */}}
+                        <svg class="icon" aria-hidden="true"><use href="#{{costIcon .Label}}"></use></svg>
                     </div>
                     <div class="cost-title">{{.Label}}</div>
                     <div class="cost-desc">
@@ -330,245 +338,39 @@
                      lifted out of, rendered on every host that installed it.
                      tiers.go holds a plain default and reads donate_tiers,
                      which is the TODO that used to sit here. */}}
-                {{range .Tiers}}
-                <div class="tier-card">
-                    {{if .Icon}}<div class="tier-icon">{{.Icon}}</div>{{end}}
-                    <div class="tier-body">
-                        <div class="tier-name">{{.Name}}</div>
-                        <div class="tier-perks">{{.Perks}}</div>
-                    </div>
-                    <div class="tier-price">{{.Price}}</div>
-                </div>
-                {{end}}
-            </div>
-        </div>
-
-        {{/* ─────────── 5. Tip Jar + Top Supporters + Referral ─────────── */}}
-        {{/* Wider screens: 3 columns. Narrower: stacks. */}}
-        <div class="row g-3 mb-4">
-            {{/* Left col: tip-jar goals. Admin configures each slot via
-                 /admin/donate (tipjar_goal_N_name / target_usd /
-                 raised_usd settings keys). The handler returns only
-                 fully-configured slots in .TipJarGoals; empty admin
-                 rows are skipped. RingOffset is pre-computed in Go
-                 so the template doesn't run float arithmetic. */}}
-            <div class="col-lg-5">
-                <div class="panel">
-                    <h3>Tip Jar <span class="fw-normal text-muted fs-xs">Support a community goal!</span></h3>
-                    {{/* Hidden defs for the ring gradient — defined once, reused. */}}
-                    <svg width="0" height="0" style="position:absolute;">
-                        <defs>
-                            <linearGradient id="stretchGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="#5b8af5"/>
-                                <stop offset="100%" stop-color="#a78bfa"/>
-                            </linearGradient>
-                        </defs>
-                    </svg>
-                    {{if .TipJarGoals}}
-                    <div class="row g-2">
-                        {{range .TipJarGoals}}
-                        <div class="col-md-6">
-                            <div class="stretch-card">
-                                <div class="stretch-ring">
-                                    <svg viewBox="0 0 70 70">
-                                        <circle class="ring-track" cx="35" cy="35" r="30" fill="none" stroke-width="6"/>
-                                        <circle class="ring-fill" cx="35" cy="35" r="30" fill="none" stroke-width="6"
-                                                stroke-dasharray="188.5" stroke-dashoffset="{{printf "%.1f" .RingOffset}}" stroke-linecap="round"/>
-                                    </svg>
-                                    <div class="ring-label">{{.PercentRound}}%</div>
-                                </div>
-                                <div class="stretch-body">
-                                    <div class="stretch-eyebrow">${{printf "%.0f" .TargetUSD}} Goal</div>
-                                    <div class="stretch-title">{{.Name}}</div>
-                                    <div class="stretch-raised"><strong>${{printf "%.0f" .RaisedUSD}}</strong> / ${{printf "%.0f" .TargetUSD}} raised</div>
-                                </div>
-                            </div>
-                        </div>
-                        {{end}}
-                    </div>
-                    <div class="stretch-cta mt-auto">⭐ Let's build something epic together! 🚀</div>
-                    {{else}}
-                    <p class="fs-sm text-muted m-0">
-                        No tip-jar goals configured yet. Admin can set them at <a href="/admin/donate">/admin/donate</a>.
-                    </p>
-                    {{end}}
-                </div>
-            </div>
-
-            {{/* Middle col: Top supporters this month. Backend wiring TODO —
-                 needs a query that sums donations per donor over the current
-                 month, then joins users to get avatar / display name. For
-                 now this uses RecentDonations as a stand-in to make the
-                 page renderable; replace with a real Top Supporters slice
-                 when the storage method lands. */}}
-            <div class="col-lg-4">
-                <div class="panel">
-                    <h3>Top Supporters This Month <a class="view-all" href="#">View All</a></h3>
-                    {{/* TODO: replace with .TopSupporters once the storage
-                         method exists. Until then, recycles .RecentDonations
-                         capped at 5 to keep the layout demonstrable. */}}
-                    {{$rank := 0}}
-                    {{range $i, $d := .RecentDonations}}
-                        {{if lt $i 5}}
-                        {{$rank = inc $i}}
-                        <div class="top-row rank-{{$rank}}">
-                            <span class="top-rank">{{$rank}}</span>
-                            <div class="top-avatar" style="background: linear-gradient(135deg, #5b8af5, #a78bfa);"></div>
-                            <span class="top-name">{{if $d.DonorLabel}}{{$d.DonorLabel}}{{else}}Anonymous{{end}}</span>
-                            <span class="top-amount">${{printf "%.2f" $d.AmountUSD}}</span>
-                        </div>
-                        {{end}}
-                    {{else}}
-                    <p class="fs-xs text-muted m-0">No donations recorded yet.</p>
-                    {{end}}
-                </div>
-            </div>
-
-            {{/* Right col: Referral program. Backend wiring TODO — the
-                 invite code + counts come from the existing user invite
-                 system but aren't currently in the donate-page handler.
-                 Showing static placeholders for the layout. */}}
-            <div class="col-lg-3">
-                <div class="panel">
-                    <h3>Referral Programs</h3>
-                    <p style="font-size:0.78rem; color: var(--text-muted); margin: 0 0 0.7rem;">
-                        Invite friends, earn rewards!
-                    </p>
-                    <div class="referral-code-card">
-                        <div class="ref-label">Your Invite Code</div>
-                        <div class="ref-code">
-                            <span id="ref-code-value">AME-8421</span>
-                            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('ref-code-value').textContent)" title="Copy code">⧉</button>
-                        </div>
-                    </div>
-                    <div class="referral-stats">
-                        <div class="stat">
-                            <div class="stat-label">Users Invited</div>
-                            <div class="stat-value">12</div>
-                        </div>
-                        <div class="stat">
-                            <div class="stat-label">Active Users</div>
-                            <div class="stat-value">9</div>
-                        </div>
-                        <div class="stat">
-                            <div class="stat-label">Points Earned</div>
-                            <div class="stat-value">90,000</div>
-                        </div>
-                    </div>
-                    <div class="referral-rewards">
-                        <div class="reward-row"><span>1 Referral</span><span class="reward-amount">10,000 Points</span></div>
-                        <div class="reward-row"><span>5 Referrals</span><span class="perk-badge">Exclusive Badge</span></div>
-                        <div class="reward-row"><span>10 Referrals</span><span class="perk-border">Profile Border</span></div>
-                        <div class="reward-row"><span>25 Referrals</span><span style="color:#f59e0b;">Custom Theme</span></div>
-                        <div class="reward-row"><span>50 Referrals</span><span style="color:#fbbf24;">Legendary Badge</span></div>
-                    </div>
-                    {{/* Partner referral links — services that power
-                         ameNZB infrastructure. Sign up via these links and
-                         both the site and the new user benefit. Replace
-                         the placeholder hrefs with the real referral URLs
-                         when the admin pastes them in. */}}
-                    <div class="referral-partners">
-                        <div class="ref-partners-label">Partner Referrals</div>
-                        <a class="partner-row" href="#" target="_blank" rel="noopener">
-                            <span class="partner-icon">🌐</span>
-                            <span class="partner-name">RapidSeedbox</span>
-                            <span class="partner-arrow">→</span>
-                        </a>
-                        <a class="partner-row" href="#" target="_blank" rel="noopener">
-                            <span class="partner-icon">🌱</span>
-                            <span class="partner-name">SeedIt4.me</span>
-                            <span class="partner-arrow">→</span>
-                        </a>
-                        <a class="partner-row" href="#" target="_blank" rel="noopener">
-                            <span class="partner-icon">🛠</span>
-                            <span class="partner-name">hostingby.design</span>
-                            <span class="partner-arrow">→</span>
-                        </a>
-                        <a class="partner-row" href="#" target="_blank" rel="noopener">
-                            <span class="partner-icon">☁</span>
-                            <span class="partner-name">greencloudvps.com</span>
-                            <span class="partner-arrow">→</span>
-                        </a>
-                    </div>
-                    <a class="referral-cta" href="#">View Referral Directory →</a>
-                </div>
-            </div>
-        </div>
-
-        {{/* ─────────── 6. Recent Donors carousel ─────────── */}}
-        {{/* Wrapped in a .panel so it visually matches the Send a
-             Donation panel below it. Previously the bare section-head
-             style made it read as an unfinished card on the empty
-             state ("No donations recorded yet" floating between two
-             panels with no boundary). */}}
-        <div class="panel mb-4">
-            <h3>Recent Donors <a class="view-all" href="#">View All Donors</a></h3>
-            <p style="font-size:0.78rem; color: var(--text-muted); margin: 0 0 0.8rem;">
-                Thank you to our amazing community!
-            </p>
-            <div class="d-flex gap-2 flex-wrap">
-                {{range $i, $d := .RecentDonations}}
-                    {{if lt $i 8}}
-                    <div class="recent-donor">
-                        {{/* No avatar field on Donation yet — gradient stand-in. */}}
-                        <div class="rd-avatar" style="background: linear-gradient(135deg, #5b8af5, #a78bfa);"></div>
-                        <div class="rd-name">{{if $d.DonorLabel}}{{$d.DonorLabel}}{{else}}Anonymous{{end}}</div>
-                        <div class="rd-amt">${{printf "%.2f" $d.AmountUSD}}</div>
-                        <div class="rd-when">{{relativeTime $d.ReceivedAt}}</div>
-                    </div>
-                    {{end}}
-                {{else}}
-                <p class="fs-sm text-muted m-0">No donations recorded yet — you could be first.</p>
-                {{end}}
-            </div>
-        </div>
-
-        {{/* ─────────── 7. Send section (crypto addresses) ─────────── */}}
-        {{if not .AddressesHidden}}
-        <div class="panel mb-4" id="send-section">
-            <h3>Send a Donation</h3>
-            {{if .IsAnon}}
-            <p class="fs-xs text-muted mt-0">
-                Tip: <a href="/login">log in</a> first so the donation is credited to your account.
-            </p>
-            {{end}}
-            <div class="mt-2">
-                {{if .BTCAddress}}
-                <div style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0;border-top:1px solid rgba(255,255,255,0.04);">
-                    <span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);width:50px;">BTC</span>
-                    <span style="font-family:monospace;font-size:0.78rem;color:var(--text-primary);flex:1;word-break:break-all;" id="addr-btc">{{.BTCAddress}}</span>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText(document.getElementById('addr-btc').textContent)">Copy</button>
-                </div>
-                {{end}}
-                {{if .ETHAddress}}
-                <div style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0;border-top:1px solid rgba(255,255,255,0.04);">
-                    <span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);width:50px;">ETH</span>
-                    <span style="font-family:monospace;font-size:0.78rem;color:var(--text-primary);flex:1;word-break:break-all;" id="addr-eth">{{.ETHAddress}}</span>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText(document.getElementById('addr-eth').textContent)">Copy</button>
-                </div>
-                {{end}}
-                {{if .XMRAddress}}
-                <div style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0;border-top:1px solid rgba(255,255,255,0.04);">
-                    <span style="font-size:0.78rem;font-weight:600;color:var(--text-muted);width:50px;">XMR</span>
-                    <span style="font-family:monospace;font-size:0.78rem;color:var(--text-primary);flex:1;word-break:break-all;" id="addr-xmr">{{.XMRAddress}}</span>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText(document.getElementById('addr-xmr').textContent)">Copy</button>
-                </div>
-                {{end}}
-                {{if and (not .BTCAddress) (not .ETHAddress) (not .XMRAddress)}}
-                <p class="fs-xs text-muted mt-2">
-                    (No receive addresses configured yet — admin sets them in <code>/admin/settings</code>.)
+                {{/* The ladder as a vertical track (2026-12-11), filled up to
+                     what the viewer has donated in total, the way the
+                     achievements track fills along: a dot per tier in its
+                     colour, lit once reached, and a rail below each tier
+                     filling toward the next. */}}
+                {{if .SignedIn}}
+                <p class="tier-track__you">
+                    {{if .Donated}}You've donated <strong>${{printf "%.0f" .Donated}}</strong> in total.{{else}}You haven't donated yet.{{end}}
+                    {{with .TierNext}}<strong>${{printf "%.0f" $.ToNext}}</strong> more reaches <strong>{{.Name}}</strong>.{{else}}{{if .Donated}}Every tier reached. Thank you!{{end}}{{end}}
                 </p>
                 {{end}}
+                <ol class="tier-track">
+                    {{range .TierSteps}}
+                    <li class="tier-step tier-step--{{.Color}}{{if .Reached}} is-reached{{end}}">
+                        {{if not .Last}}<span class="tier-step__rail" aria-hidden="true"><span style="height:{{.Fill}}%"></span></span>{{end}}
+                        <span class="tier-step__dot" aria-hidden="true">{{if .Reached}}&#10003;{{end}}</span>
+                        <div class="tier-step__body">
+                            <div class="tier-step__head">
+                                <span class="tier-step__name">{{.Name}}{{if .Reached}}<span class="visually-hidden"> (reached)</span>{{end}}</span>
+                                <span class="tier-step__price">{{.Price}}</span>
+                            </div>
+                            <div class="tier-step__perks">{{.Perks}}</div>
+                        </div>
+                    </li>
+                    {{end}}
+                </ol>
             </div>
         </div>
-        {{else}}
-        <div class="panel mb-4">
-            <h3>Send a Donation</h3>
-            <div style="background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.4); border-radius:6px; padding:0.75rem 1rem; color:#22c55e; font-size:0.85rem;">
-                ✓ All locking goals fully funded — donations are paused. They'll reopen at the next monthly / yearly reset. Thank you.
-            </div>
-        </div>
-        {{end}}
+
+        {{/* Sections 5-7 (tip jar, top supporters, referrals, recent donors,
+             the crypto-address panel) were removed 2026-12-11 (operator:
+             "keep it simple", "let's not show users"). The Donate button in
+             the banner replaces the address panel. */}}
 
         {{/* ─────────── 8. Outro banner ─────────── */}}
         <div class="outro-banner">

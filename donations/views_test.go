@@ -110,6 +110,7 @@ func sampleDonation() *Donation {
 
 func donatePageFixture() *donatePageVM {
 	return &donatePageVM{
+		TierSteps:       tierTrack(defaultDonorTiers, 0),
 		Groups:          []*DonationGoalGroup{sampleGroup()},
 		PointsConfig:    DonationPointsConfig{PointsPerDollar: 1, MultiplierPer10: 1.2, DonatorThresholdUSD: 5},
 		BTCAddress:      "bc1qtestaddr",
@@ -169,7 +170,7 @@ func TestDonorTiersDefaultIsSiteNeutral(t *testing.T) {
 	// also appears in the fixture's "Server Patron 2026" package, so a
 	// substring check would have passed with no ladder rendered at all.
 	for _, want := range []string{"Supporter", "Patron", "Benefactor", "Champion", "Founder"} {
-		if !strings.Contains(out, `<div class="tier-name">`+want+`</div>`) {
+		if !strings.Contains(out, `<span class="tier-step__name">`+want) {
 			t.Errorf("the default ladder is missing %q", want)
 		}
 	}
@@ -225,17 +226,22 @@ func (f fakeSettings) SetSetting(ctx context.Context, k, v string) error {
 func TestPagesRender(t *testing.T) {
 	out := testRenderDonate(t, false, "help_donate.html", donatePageFixture())
 	for _, marker := range []string{
-		"Keep this site running", // hero, with no SiteName seam wired
-		"Dedicated Server",       // cost card from the group items
-		"Server Patron 2026",     // claimable package
-		"Domain Patron",          // funded package row
-		"Profile Effects",        // tip-jar goal
-		"rain-friend",            // recent donor label
-		"bc1qtestaddr",           // receive address
-		"log in",                 // IsAnon tip (anonymous viewer)
+		"Keep this site running",    // hero, with no SiteName seam wired
+		"Dedicated Server",          // cost card from the group items
+		"Server Patron 2026",        // claimable package
+		"Domain Patron",             // funded package row
+		`action="/donate/checkout"`, // the Donate button (2026-12-11)
 	} {
 		if !strings.Contains(out, marker) {
 			t.Errorf("help_donate missing %q", marker)
+		}
+	}
+	// Removed 2026-12-11 (operator: keep it simple, do not show users): the
+	// recent-donor names, the raw receive addresses, the referral and tip-jar
+	// panels.
+	for _, gone := range []string{"rain-friend", "bc1qtestaddr", "Referral Programs", "Top Supporters", "Tip Jar", "Send a Donation"} {
+		if strings.Contains(out, gone) {
+			t.Errorf("help_donate still shows %q", gone)
 		}
 	}
 
@@ -261,8 +267,10 @@ func TestPagesRender(t *testing.T) {
 // error, and this test pins the corrected field actually rendering.
 func TestHelpDonateRendersTheRecentDonorTimestamp(t *testing.T) {
 	out := testRenderDonate(t, false, "help_donate.html", donatePageFixture())
-	if !strings.Contains(out, `<div class="rd-when">3 days ago</div>`) {
-		t.Error("recent-donor card lost its ReceivedAt timestamp — the carousel would truncate the page")
+	// The carousel itself is gone (2026-12-11: donors are not listed); what
+	// this still pins is that the page renders to the end.
+	if strings.Contains(out, "rd-when") {
+		t.Error("the recent-donor carousel is back")
 	}
 	// Everything after the carousel must have rendered too — a stream abort
 	// would cut the outro banner. Matched on the half of the sentence that is
@@ -332,8 +340,11 @@ func renderDonateWithSiteName(t *testing.T, name func() string) string {
 // name as correct. It pins _csrf now, the name the host middleware compares.
 func TestPostFormsAndInlineCSRFTokens(t *testing.T) {
 	out := testRenderDonate(t, false, "help_donate.html", donatePageFixture())
-	if forms := strings.Count(out, `method="POST"`); forms != 1 {
-		t.Errorf("help_donate renders %d POST forms, want 1 (the package claim)", forms)
+	if forms := strings.Count(out, `method="POST"`); forms != 2 {
+		t.Errorf("help_donate renders %d POST forms, want 2 (the Donate button and the package claim)", forms)
+	}
+	if strings.Count(out, `name="_csrf" value="test-csrf"`) != 2 {
+		t.Error("a POST form on the donate page lost its inline _csrf input")
 	}
 	if !strings.Contains(out, `name="_csrf" value="test-csrf"`) {
 		t.Error("the claim form lost its inline _csrf input")
@@ -528,5 +539,53 @@ func TestCommas(t *testing.T) {
 		if got := commas(in); got != want {
 			t.Errorf("commas(%d) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestCostIcon(t *testing.T) {
+	for label, want := range map[string]string{
+		"Mail Server": "envelope", "Domain": "globe", "Domain & DNS": "globe",
+		"Data Backups": "database", "Storage Server": "database", "Usenet": "download",
+		"Dedicated Server": "server", "Cloudflare": "shield", "Development": "code", "Coffee": "coin",
+	} {
+		if got := costIcon(label); got != want {
+			t.Errorf("costIcon(%q) = %q, want %q", label, got, want)
+		}
+	}
+}
+
+func TestParseDonateAmount(t *testing.T) {
+	for raw, want := range map[string]float64{"10": 10, "$25": 25, " 7.5 ": 7.5, "1": 1, "10000": 10000} {
+		if got, ok := parseDonateAmount(raw); !ok || got != want {
+			t.Errorf("parseDonateAmount(%q) = %v %v, want %v", raw, got, ok, want)
+		}
+	}
+	for _, raw := range []string{"", "0", "0.5", "-5", "10001", "ten", "1e9"} {
+		if _, ok := parseDonateAmount(raw); ok {
+			t.Errorf("parseDonateAmount(%q) accepted", raw)
+		}
+	}
+}
+
+// The vertical tier track fills toward the next tier and lights the ones
+// reached.
+func TestTierTrack(t *testing.T) {
+	tiers := []DonorTier{{Name: "Supporter", Price: "$5+"}, {Name: "Patron", Price: "$25+"}, {Name: "Benefactor", Price: "$50+"}, {Name: "Champion", Price: "$125+"}, {Name: "Founder", Price: "$245+"}}
+	steps := tierTrack(tiers, 30)
+	if !steps[0].Reached || !steps[1].Reached || steps[2].Reached {
+		t.Errorf("reached = %v %v %v", steps[0].Reached, steps[1].Reached, steps[2].Reached)
+	}
+	if steps[0].Fill != 100 || steps[1].Fill != 20 || steps[2].Fill != 0 || !steps[4].Last {
+		t.Errorf("fills = %d %d %d", steps[0].Fill, steps[1].Fill, steps[2].Fill)
+	}
+	if steps[3].Color != "mythic" || steps[4].Color != "prism" || steps[1].Color != "rare" {
+		t.Errorf("colours = %s %s %s", steps[1].Color, steps[3].Color, steps[4].Color)
+	}
+	next, left := nextTier(steps, 30)
+	if next == nil || next.Name != "Benefactor" || left != 20 {
+		t.Errorf("next = %+v, %v to go", next, left)
+	}
+	if n, _ := nextTier(tierTrack(tiers, 0), 0); n == nil || n.Name != "Supporter" {
+		t.Errorf("a new donor's next tier = %+v", n)
 	}
 }

@@ -61,6 +61,11 @@ func parseTemplates() {
 		"rankTenure": func(userID int) pluginapi.Tenure {
 			return pluginapi.RankTenure(fxCore, int64(userID))
 		},
+		// Their donor star, coloured by tier; empty without one (or with
+		// the badge hidden, or no host seam).
+		"donorBadge": func(userID int) pluginapi.DonorBadge {
+			return pluginapi.MemberDonorBadge(fxCore, int64(userID))
+		},
 
 		// The rest are pure and are reimplemented rather than crossed. The
 		// rule this follows: a helper crosses the seam when the two copies

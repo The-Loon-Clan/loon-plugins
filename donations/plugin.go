@@ -200,6 +200,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 	pub.Use(c.Auth.Authenticate()...)
 	pub.GET("/help/donate", p.handlers.DonatePage)
 	pub.POST("/donate/claim-package/:id", p.handlers.ClaimPackage)
+	pub.POST("/donate/checkout", p.handlers.Checkout)
 
 	// Mod-editable surface: the unified page, cost/points/package/
 	// tip-jar management. These shape the public page but touch no

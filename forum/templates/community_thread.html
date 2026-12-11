@@ -122,25 +122,34 @@
                         {{end}}
                     </a>
                     <a class="{{nameFX .Username}} forum-post-author-name role-name role-name-{{or .UserRole "user"}}" href="/u/{{.Username}}">{{.Username}}</a>
-                    {{/* Their own words, above the role — the same order the
-                         host uses on a profile, and for the reason it gives
-                         there: the role is what the SITE says they are and the
-                         title is what they have earned, and a reader wants the
-                         person before the category. A catalogue title, in its
-                         rarity colour (title-rarity-*, host CSS). */}}
-                    {{$t := memberTitle .Username}}
-                    {{with $t.Text}}<span class="forum-post-author-title title-rarity-{{$t.Rarity}}{{if $t.FX}} {{$t.FX}}{{end}}">{{.}}</span>{{end}}
-                    {{with rankTenure .UserID}}{{if .Name}}<span class="rank-tenure badge bg-{{.Color}}" title="{{.Name}}{{if .Lifetime}}, for life{{else if not .Since.IsZero}}, held since {{.Since.Format "2 Jan 2006"}}{{end}}"><svg class="icon" aria-hidden="true"><use href="#{{if .Lifetime}}star{{else}}clock{{end}}"></use></svg>{{.Name}}{{with .Short}} &middot; {{.}}{{end}}</span>{{end}}{{end}}
-                    {{if eq .UserID $.Thread.UserID}}<span class="forum-post-op-badge">Original poster</span>{{end}}
+                    {{/* The member card (operator, 2026-12-11): avatar, name,
+                         a row of boxed icons (the donor star, the original
+                         poster mark), then the role and rank, then the title.
+                         The icon row draws only when it has something in it. */}}
+                    {{$donor := donorBadge .UserID}}
+                    {{$op := eq .UserID $.Thread.UserID}}
+                    {{if or $donor.Tier $op}}
+                    <div class="forum-post-author-icons">
+                        {{with $donor.Tier}}<span class="forum-post-author-icon donor-star donor-star--{{$donor.Color}}" title="{{.}} donor"><svg class="icon" aria-hidden="true"><use href="#star"></use></svg><span class="visually-hidden">{{.}} donor</span></span>{{end}}
+                        {{if $op}}<span class="forum-post-author-icon forum-post-author-icon--op" title="Original poster"><svg class="icon" aria-hidden="true"><use href="#comment"></use></svg><span class="visually-hidden">Original poster</span></span>{{end}}
+                    </div>
+                    {{end}}
                     {{/* The mod branch was missing, so a moderator fell to the
                          default and was labelled "Member" -- worse than no badge,
                          because it presents a staff reply as an ordinary member's.
                          The username was already coloured for mods (.role-name-mod
                          has existed all along), so only the badge disagreed. */}}
+                    <div class="forum-post-author-role">
                     {{if eq .UserRole "admin"}}<span class="role-badge role-admin">Admin</span>
                     {{else if eq .UserRole "mod"}}<span class="role-badge role-mod">Mod</span>
                     {{else if eq .UserRole "contributor"}}<span class="role-badge role-contributor">Contributor</span>
                     {{else}}<span class="role-badge role-user">Member</span>{{end}}
+                    {{with rankTenure .UserID}}{{if .Name}}<span class="rank-tenure badge bg-{{.Color}}" title="{{.Name}}{{if .Lifetime}}, for life{{else if not .Since.IsZero}}, held since {{.Since.Format "2 Jan 2006"}}{{end}}"><svg class="icon" aria-hidden="true"><use href="#{{if .Lifetime}}star{{else}}clock{{end}}"></use></svg>{{.Name}}{{with .Short}} &middot; {{.}}{{end}}</span>{{end}}{{end}}
+                    </div>
+                    {{/* The title they wear, from the catalogue, in its rarity
+                         colour (title-rarity-*, host CSS). */}}
+                    {{$t := memberTitle .Username}}
+                    {{with $t.Text}}<span class="forum-post-author-title title-rarity-{{$t.Rarity}}{{if $t.FX}} {{$t.FX}}{{end}}">{{.}}</span>{{end}}
                     {{with repBadge .ReputationTier}}{{if .Name}}<span class="forum-post-reputation bg-{{.Color}}" title="Earned reputation tier">{{.Name}}</span>{{end}}{{end}}
                     {{/* Joined and Posts, each rendered only when it HAS a
                          value rather than with a dash when it does not. The

@@ -3,6 +3,7 @@ package donations
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 )
 
@@ -63,4 +64,74 @@ func donorTiers(ctx context.Context, s Settings) []DonorTier {
 		return defaultDonorTiers
 	}
 	return out
+}
+
+// tierStep is one rung of the vertical tier track on the donate page
+// (operator, 2026-12-11: fill a line like the achievements track, but
+// vertical): the tier, the dollars it starts at, its colour, whether the
+// viewer has reached it, and how far the rail below it is filled toward the
+// next tier.
+type tierStep struct {
+	DonorTier
+	Min     float64
+	Color   string
+	Reached bool
+	Fill    int // 0-100, the rail from this tier to the next
+	Last    bool
+}
+
+// tierColors colours the steps in order, on the store's rarity ladder.
+var tierColors = []string{"common", "rare", "legendary", "mythic"}
+
+// tierPriceMin reads the dollars out of a price label ("$25+" is 25).
+func tierPriceMin(price string) (float64, bool) {
+	num := strings.TrimFunc(price, func(r rune) bool { return (r < '0' || r > '9') && r != '.' })
+	v, err := strconv.ParseFloat(num, 64)
+	return v, err == nil && v > 0
+}
+
+// tierTrack lays the tiers out against what the viewer has donated in
+// total. Tiers whose price has no number still show, unfilled.
+func tierTrack(tiers []DonorTier, donated float64) []tierStep {
+	out := make([]tierStep, 0, len(tiers))
+	for i, t := range tiers {
+		c := tierColors[len(tierColors)-1]
+		if i < len(tierColors) {
+			c = tierColors[i]
+		}
+		// The top tier wears the store's multi-coloured Mythic gradient
+		// (operator, 2026-12-11).
+		if i == len(tiers)-1 {
+			c = "prism"
+		}
+		min, _ := tierPriceMin(t.Price)
+		out = append(out, tierStep{DonorTier: t, Min: min, Color: c, Reached: min > 0 && donated >= min})
+	}
+	for i := range out {
+		if i == len(out)-1 {
+			out[i].Last = true
+			break
+		}
+		lo, hi := out[i].Min, out[i+1].Min
+		switch {
+		case hi <= lo || donated <= lo:
+			out[i].Fill = 0
+		case donated >= hi:
+			out[i].Fill = 100
+		default:
+			out[i].Fill = int((donated - lo) * 100 / (hi - lo))
+		}
+	}
+	return out
+}
+
+// nextTier is the first tier the viewer has not reached, and how many
+// dollars are left to it.
+func nextTier(steps []tierStep, donated float64) (*tierStep, float64) {
+	for i := range steps {
+		if !steps[i].Reached && steps[i].Min > 0 {
+			return &steps[i], steps[i].Min - donated
+		}
+	}
+	return nil, 0
 }

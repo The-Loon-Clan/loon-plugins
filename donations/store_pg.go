@@ -327,3 +327,14 @@ func (r *PGStore) CountDonationsPerPackageSince(ctx context.Context, since time.
 	}
 	return out, rows.Err()
 }
+
+// DonatedTotal reads the running total CreateDonation keeps on the user row.
+func (r *PGStore) DonatedTotal(ctx context.Context, userID int) (float64, error) {
+	var total sql.NullFloat64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT donation_total_usd::float8 FROM users WHERE id = $1`, userID).Scan(&total)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return total.Float64, err
+}
