@@ -237,3 +237,22 @@ func TestRequestBoardAutoSearchesOnPrefilledArrival(t *testing.T) {
 		}
 	}
 }
+
+// A form with a control named "action" shadows form.action in the DOM, so a
+// script that fetches this.action posts to "[object HTMLSelectElement]". The
+// proposal form has exactly such a control; its script must read the
+// attribute. Found 2026-12-11 as "Network error: SyntaxError: Unexpected token
+// '<'" when suggesting a new torrent.
+func TestProposalFetchReadsTheActionAttribute(t *testing.T) {
+	b, err := pageFS.ReadFile("templates/community_request_detail.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(b)
+	if !strings.Contains(src, `name="action"`) {
+		t.Skip("the form no longer has a control named action")
+	}
+	if strings.Contains(src, "fetch(this.action") || strings.Contains(src, "fetch(form.action") {
+		t.Error("the proposal script fetches form.action, which the <select name=\"action\"> shadows")
+	}
+}

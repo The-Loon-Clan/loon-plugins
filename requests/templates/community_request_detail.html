@@ -521,7 +521,11 @@
             document.getElementById('propose-action').addEventListener('submit', function(e) {
                 e.preventDefault();
                 var fd = new FormData(this);
-                fetch(this.action, { method: 'POST', body: fd })
+                // getAttribute, not this.action: the form has a field NAMED
+                // "action" (the select above), and form.action returns that
+                // element, so the POST went to ".../[object HTMLSelectElement]",
+                // got the HTML 404 page and failed to parse as JSON.
+                fetch(this.getAttribute('action'), { method: 'POST', body: fd })
                     .then(function(r) { return r.json().then(function(j){ return {status:r.status, body:j}; }); })
                     .then(function(o) {
                         if (o.body && o.body.ok) {
