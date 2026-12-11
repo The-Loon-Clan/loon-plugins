@@ -15,9 +15,6 @@ func TestPerksDefaultToComingSoon(t *testing.T) {
 	if strings.Contains(out, "granted automatically") {
 		t.Error("page claims perks are granted automatically while none are live")
 	}
-	if !strings.Contains(out, "none of them are live yet") {
-		t.Error("missing the none-live wording")
-	}
 	if strings.Contains(out, "Donator title") {
 		t.Error("login tip still promises a Donator title")
 	}
@@ -37,12 +34,9 @@ func TestPerksLiveDropsThePill(t *testing.T) {
 	if !strings.Contains(out, `<div class="perk-title">Bonus Points</div>`) {
 		t.Error("Bonus Points card still carries a Coming soon pill")
 	}
-	if !strings.Contains(out, "credited automatically once your payment confirms") {
-		t.Error("missing the partly-live wording")
-	}
 }
 
-// Every perk live restores the original promise.
+// Every perk live: no pills.
 func TestPerksAllLive(t *testing.T) {
 	vm := donatePageFixture()
 	vm.PerksLive = map[string]bool{}
@@ -54,9 +48,8 @@ func TestPerksAllLive(t *testing.T) {
 	if strings.Contains(out, `class="perk-soon"`) {
 		t.Error("a pill rendered with every perk live")
 	}
-	if !strings.Contains(out, "granted automatically") {
-		t.Error("all-live page lost the granted-automatically line")
-	}
+	// The note under the perks (none-live / partly-live / all-live wording)
+	// was removed 2026-12-11 (operator); the pills alone say what is live.
 }
 
 func TestNormalizePerksLive(t *testing.T) {

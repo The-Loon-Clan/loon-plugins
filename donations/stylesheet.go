@@ -468,7 +468,12 @@ const donationsCSS = `/* from admin_donate.html */
 .tier-step--prism .tier-step__name { background: var(--prism); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .tier-step__rail { position: absolute; left: calc(1rem - 2px); top: 1.75rem; bottom: 0.1rem; width: 4px;
                    border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; }
-.tier-step__rail > span { display: block; width: 100%; border-radius: 4px; background: var(--tone); }
+.tier-step__rail > span { position: absolute; top: 0; left: 0; width: 100%; border-radius: 4px; background: var(--tone); }
+/* The preview fill under the real one: the amount being typed, lighter. */
+.tier-step__rail > .tier-step__proj { opacity: 0.38; transition: height 0.15s ease; }
+.tier-step.is-projected .tier-step__dot { opacity: 1; border-style: dashed;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 45%, transparent); }
+.donate-hero__points { min-width: 7rem; color: #fde68a; font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .tier-step__dot { position: relative; z-index: 1; display: grid; place-items: center; width: 1.6rem; height: 1.6rem;
                   margin: 0.05rem auto 0; border-radius: 50%; border: 2px solid var(--tone);
                   background: var(--bg-surface, #141a23); color: #0f1117; font-size: 0.8rem; font-weight: 800; opacity: 0.55; }
@@ -479,4 +484,13 @@ const donationsCSS = `/* from admin_donate.html */
 .tier-step__name { font-weight: 700; color: var(--tone); }
 .tier-step__price { font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .tier-step__perks { font-size: 0.8rem; color: var(--text-muted); }
+
+/* The tiers panel (2026-12-11): a background like the goal cards, filling
+   its column to the height of the perks grid, the track spread down it. */
+.tiers-panel { flex: 1; display: flex; flex-direction: column; padding: 1.25rem 1.5rem;
+               border: 1px solid rgba(91,138,245,0.25); border-radius: 12px;
+               background: linear-gradient(160deg, rgba(91,138,245,0.10) 0%, rgba(45,27,78,0.25) 100%), var(--bg-surface, #141a23); }
+.tiers-panel .tier-track { flex: 1; display: flex; flex-direction: column; }
+.tiers-panel .tier-step { flex: 1 1 auto; }
+.tiers-panel .tier-step:last-child { flex: 0 0 auto; padding-bottom: 0; }
 `

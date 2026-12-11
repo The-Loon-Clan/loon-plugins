@@ -29,11 +29,16 @@
             {{if .AddressesHidden}}
             <p class="donate-hero__funded">✓ Every goal is funded, so donations are paused until the next reset. Thank you.</p>
             {{else}}
-            <form method="POST" action="/donate/checkout" class="donate-hero__form">
+            {{/* data-ppd / data-mult: the points curve (PointsForDollars),
+                 so the page shows what a donation is credited as it is
+                 typed. The script at the end of the page reads them. */}}
+            <form method="POST" action="/donate/checkout" class="donate-hero__form" data-donate-form
+                  data-ppd="{{.PointsConfig.PointsPerDollar}}" data-mult="{{.PointsConfig.MultiplierPer10}}">
                 <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
                 <label class="visually-hidden" for="donate-amount">Amount in US dollars</label>
                 <span class="donate-hero__amount"><span aria-hidden="true">$</span><input id="donate-amount" name="amount" type="number" min="1" max="10000" step="1" value="10" required></span>
                 <button type="submit" class="btn btn-primary">♡ Donate</button>
+                <span class="donate-hero__points" data-donate-points aria-live="polite"></span>
             </form>
             {{end}}
         </div>
@@ -322,12 +327,14 @@
                         </div>
                     </div></div>
                 </div>
-                <div class="perks-note">
-                    {{if .AllPerksLive}}🎁 Perks are granted automatically when you reach a donation tier and are refreshed every month.{{else if .AnyPerkLive}}🎁 Perks marked <em>Coming soon</em> are not live yet. The others are credited automatically once your payment confirms.{{else}}🎁 These perks are coming soon &mdash; none of them are live yet.{{end}}
-                </div>
             </div>
 
-            <div class="col-lg-5">
+            {{/* The tiers sit in a panel that fills the column to the
+                 height of the perks beside it, the steps spread down it
+                 (operator, 2026-12-11: "give it a background", "more
+                 balanced"). */}}
+            <div class="col-lg-5 d-flex">
+                <div class="tiers-panel">
                 <div class="section-head mt-0">
                     <h2>Donator Tiers &amp; Rewards</h2>
                 </div>
@@ -344,15 +351,15 @@
                      colour, lit once reached, and a rail below each tier
                      filling toward the next. */}}
                 {{if .SignedIn}}
-                <p class="tier-track__you">
+                <p class="tier-track__you" data-tier-you>
                     {{if .Donated}}You've donated <strong>${{printf "%.0f" .Donated}}</strong> in total.{{else}}You haven't donated yet.{{end}}
                     {{with .TierNext}}<strong>${{printf "%.0f" $.ToNext}}</strong> more reaches <strong>{{.Name}}</strong>.{{else}}{{if .Donated}}Every tier reached. Thank you!{{end}}{{end}}
                 </p>
                 {{end}}
-                <ol class="tier-track">
+                <ol class="tier-track" data-tier-track data-donated="{{printf "%.2f" .Donated}}" data-signed-in="{{.SignedIn}}">
                     {{range .TierSteps}}
-                    <li class="tier-step tier-step--{{.Color}}{{if .Reached}} is-reached{{end}}">
-                        {{if not .Last}}<span class="tier-step__rail" aria-hidden="true"><span style="height:{{.Fill}}%"></span></span>{{end}}
+                    <li class="tier-step tier-step--{{.Color}}{{if .Reached}} is-reached{{end}}" data-min="{{printf "%.2f" .Min}}" data-name="{{.Name}}">
+                        {{if not .Last}}<span class="tier-step__rail" aria-hidden="true"><span class="tier-step__proj" style="height:{{.Fill}}%"></span><span class="tier-step__fill" style="height:{{.Fill}}%"></span></span>{{end}}
                         <span class="tier-step__dot" aria-hidden="true">{{if .Reached}}&#10003;{{end}}</span>
                         <div class="tier-step__body">
                             <div class="tier-step__head">
@@ -364,6 +371,7 @@
                     </li>
                     {{end}}
                 </ol>
+                </div>
             </div>
         </div>
 
@@ -371,6 +379,56 @@
              the crypto-address panel) were removed 2026-12-11 (operator:
              "keep it simple", "let's not show users"). The Donate button in
              the banner replaces the address panel. */}}
+
+        {{/* Live preview for the Donate amount (2026-12-11): the points it
+             is credited as (the same curve as PointsForDollars, floored as
+             the payout floors it), and the tier track filled as if it were
+             added to what the viewer has already donated. The solid fill
+             stays what is real; the lighter one is the preview. */}}
+        <script>
+        (function () {
+          var form = document.querySelector('[data-donate-form]');
+          if (!form) return;
+          var input = form.querySelector('input[name="amount"]');
+          var out = form.querySelector('[data-donate-points]');
+          var ppd = parseFloat(form.dataset.ppd) || 1, mult = parseFloat(form.dataset.mult) || 1;
+          function points(d) {
+            var total = 0, rate = ppd, left = d;
+            while (left > 0) { var take = Math.min(left, 10); total += take * rate; left -= take; rate *= mult; }
+            return Math.floor(total);
+          }
+          var track = document.querySelector('[data-tier-track]');
+          var steps = track ? Array.prototype.slice.call(track.querySelectorAll('.tier-step')) : [];
+          var base = track ? parseFloat(track.dataset.donated) || 0 : 0;
+          var you = document.querySelector('[data-tier-you]');
+          var youText = you ? you.innerHTML : '';
+          var fmt = function (n) { return '$' + (Math.round(n * 100) / 100).toLocaleString(); };
+          function update() {
+            var amt = parseFloat(input.value);
+            if (!(amt > 0)) amt = 0;
+            out.textContent = amt > 0 ? '+' + points(amt).toLocaleString() + ' points' : '';
+            var total = base + amt, next = null;
+            steps.forEach(function (li, i) {
+              var min = parseFloat(li.dataset.min) || 0;
+              li.classList.toggle('is-projected', amt > 0 && min > 0 && total >= min && base < min);
+              if (!next && min > 0 && total < min) next = li;
+              var proj = li.querySelector('.tier-step__proj');
+              if (!proj || !steps[i + 1]) return;
+              var hi = parseFloat(steps[i + 1].dataset.min) || 0, f = 0;
+              if (hi > min) f = Math.max(0, Math.min(1, (total - min) / (hi - min)));
+              proj.style.height = (f * 100) + '%';
+            });
+            if (!you) return;
+            if (amt <= 0) { you.innerHTML = youText; return; }
+            var reached = null;
+            steps.forEach(function (li) { if (li.classList.contains('is-projected')) reached = li; });
+            you.textContent = 'With ' + fmt(amt) + ' you\u2019d have ' + fmt(total) + ' in total' +
+              (reached ? ' and reach ' + reached.dataset.name + '.' : next ? '. ' + fmt((parseFloat(next.dataset.min) || 0) - total) + ' more reaches ' + next.dataset.name + '.' : '.');
+          }
+          input.addEventListener('input', update);
+          update();
+        })();
+        </script>
 
         {{/* ─────────── 8. Outro banner ─────────── */}}
         <div class="outro-banner">

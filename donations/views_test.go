@@ -589,3 +589,17 @@ func TestTierTrack(t *testing.T) {
 		t.Errorf("a new donor's next tier = %+v", n)
 	}
 }
+
+// The Donate amount's live preview reads the points curve and each tier's
+// threshold off the page, so both must be there.
+func TestDonatePreviewHasItsData(t *testing.T) {
+	vm := donatePageFixture()
+	vm.TierSteps = tierTrack(defaultDonorTiers, 30)
+	vm.Donated, vm.SignedIn = 30, true
+	out := testRenderDonate(t, true, "help_donate.html", vm)
+	for _, want := range []string{`data-ppd="1"`, `data-mult="1.2"`, `data-donated="30.00"`, `data-min="25.00"`, `data-donate-points`, `class="tier-step__proj"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("donate page lacks %q", want)
+		}
+	}
+}
