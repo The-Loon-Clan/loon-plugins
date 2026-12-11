@@ -2,6 +2,7 @@ package cosmetics
 
 import (
 	"bytes"
+	"context"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -41,22 +42,11 @@ type slotVM struct {
 	Wearing bool
 }
 
-// titleVM is the member's own title, in whatever state it is in.
+// titleVM is one catalogue title on the member's page: the ones they hold
+// can be worn, the rest say how to get them.
 type titleVM struct {
-	// Allowed is whether they have bought the right. Everything else on this
-	// struct is only meaningful when it is true.
-	Allowed bool
-	// Text is what is in the box: their proposal, which may be waiting.
-	Text string
-	// Showing is what everybody else currently sees, which during a review is
-	// the OLD words rather than the new ones — see migration 003. Rendered as
-	// its own line so somebody who edited a title can tell that the old one is
-	// still up, instead of assuming their change went live.
-	Showing  string
-	State    string
-	Reason   string
-	Reviewed *time.Time
-	Max      int
+	Slug, Text, Rarity, Description string
+	Held, Worn                      bool
 }
 
 func (p *Plugin) page(c *gin.Context) (template.HTML, error) {
@@ -95,14 +85,9 @@ func (p *Plugin) page(c *gin.Context) (template.HTML, error) {
 		slots = append(slots, vm)
 	}
 
-	title := titleVM{Max: titleMax}
-	title.Allowed, err = p.st.Owns(ctx, u.ID, titleUnlock)
+	titles, wearingTitle, toCollect, err := p.titleChoices(ctx, u.ID)
 	if err != nil {
 		return "", err
-	}
-	if t, found, err := p.st.TitleOf(ctx, u.ID); err == nil && found {
-		title.Text, title.Showing = t.Text, t.Published
-		title.State, title.Reason, title.Reviewed = t.State, t.Reason, t.ReviewedAt
 	}
 
 	return p.render("cosmetics_page.html", map[string]any{
@@ -110,11 +95,12 @@ func (p *Plugin) page(c *gin.Context) (template.HTML, error) {
 		// The viewer's OWN name in every preview, because a swatch of the word
 		// "Sparkle" tells you nothing about what your name will look like — and
 		// the length of a name is most of how an effect reads.
-		"Name":  u.Username,
-		"Slots": slots,
-		"Title": title,
-		"Err":   c.Query("err"),
-		"Sent":  c.Query("sent") == "1",
+		"Name":         u.Username,
+		"Slots":        slots,
+		"Titles":       titles,
+		"WearingTitle": wearingTitle,
+		"ToCollect":    toCollect,
+		"Err":          c.Query("err"),
 	})
 }
 
@@ -172,36 +158,50 @@ func knownSlot(slot string) bool {
 	return false
 }
 
-// submitTitle takes a member's words and puts them in the queue.
-func (p *Plugin) submitTitle(c *gin.Context) (template.HTML, error) {
+// titleChoices is every active catalogue title, held ones first, whether the
+// member wears any, and how many they have still to collect.
+func (p *Plugin) titleChoices(ctx context.Context, userID int64) ([]titleVM, bool, int, error) {
+	all, err := p.st.ListTitles(ctx, false)
+	if err != nil {
+		return nil, false, 0, err
+	}
+	held, err := p.st.HeldTitles(ctx, userID)
+	if err != nil {
+		return nil, false, 0, err
+	}
+	worn, err := p.st.WornTitle(ctx, userID)
+	if err != nil {
+		return nil, false, 0, err
+	}
+	var mine, rest []titleVM
+	for _, d := range all {
+		vm := titleVM{Slug: d.Slug, Text: d.Text, Rarity: d.Rarity, Description: d.Description}
+		if _, ok := held[d.Slug]; ok {
+			vm.Held, vm.Worn = true, d.Slug == worn
+			mine = append(mine, vm)
+			continue
+		}
+		rest = append(rest, vm)
+	}
+	return append(mine, rest...), worn != "", len(rest), nil
+}
+
+// wearTitle puts a held title on, or takes the title off (an empty slug).
+func (p *Plugin) wearTitle(c *gin.Context) (template.HTML, error) {
 	u, ok := p.core.Auth.CurrentUser(c)
 	if !ok || u == nil {
 		c.Redirect(http.StatusSeeOther, "/login")
 		return "", nil
 	}
-	fail := func(key string) (template.HTML, error) {
-		c.Redirect(http.StatusSeeOther, pagePath+"?err="+key)
+	ok, err := p.st.WearTitle(c.Request.Context(), u.ID, strings.TrimSpace(c.PostForm("slug")))
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		c.Redirect(http.StatusSeeOther, pagePath+"?err=nottitle")
 		return "", nil
 	}
-	ctx := c.Request.Context()
-	// Checked HERE and not only by hiding the form: the right can lapse while
-	// somebody has the page open, and a form in a browser outlives the page it
-	// came from.
-	allowed, err := p.st.Owns(ctx, u.ID, titleUnlock)
-	if err != nil {
-		return fail("failed")
-	}
-	if !allowed {
-		return fail("notitle")
-	}
-	text, ok := cleanTitle(c.PostForm("text"))
-	if !ok {
-		return fail("badtitle")
-	}
-	if err := p.st.SubmitTitle(ctx, u.ID, text); err != nil {
-		return fail("failed")
-	}
-	c.Redirect(http.StatusSeeOther, pagePath+"?sent=1")
+	c.Redirect(http.StatusSeeOther, pagePath+"#titles")
 	return "", nil
 }
 

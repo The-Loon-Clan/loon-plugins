@@ -45,6 +45,10 @@ const (
 	// this plugin rather than by a host registration — the box, the draw and
 	// the reward it lands on are all rewards' own furniture (lootbox.go).
 	PayoutLootbox PayoutKind = "lootbox"
+	// PayoutTitle hands over a title: Target is the cosmetics plugin's title
+	// slug. Handled by the host (rewards.payout.title), which calls the
+	// cosmetics plugin's pluginapi.TitleGranter.
+	PayoutTitle PayoutKind = "title"
 )
 
 // InternalPayoutKinds are the kinds this plugin delivers itself, without a

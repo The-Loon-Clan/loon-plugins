@@ -1,0 +1,77 @@
+{{/* Admin: the title catalogue (/admin/p/titles). */}}
+{{define "cosmetics_titles_admin.html"}}
+{{if .Msg}}<div class="notice notice--success mb-3"><span>{{.Msg}}</span></div>{{end}}
+{{if .Err}}<div class="notice notice--danger mb-3"><span>{{.Err}}</span></div>{{end}}
+
+<section class="panelV2 mb-4">
+    <header class="panel__header"><h2 class="panel__heading">Titles</h2></header>
+    <div class="panel__body">
+        <p class="text-muted small">
+            The titles members collect and wear, one at a time, under their name. Most are earned:
+            give an achievement's reward a <strong>Title</strong> line at <a href="/admin/p/rewards">rewards</a>.
+            Some are sold: a store item of type <strong>Title</strong> with this slug as its ref.
+            The colour is the rarity. A retired title stops showing and cannot be granted, but stays
+            in every collection, so turning it back on restores it. The description tells members how to get it.
+        </p>
+        {{$csrf := .CSRF}}{{$rar := .Rarities}}
+        {{range .Titles}}
+        <form method="post" action="/admin/p/titles/save" class="row g-2 align-items-end mb-2">
+            <input type="hidden" name="_csrf" value="{{$csrf}}">
+            <input type="hidden" name="slug" value="{{.Slug}}">
+            <div class="col-md-2"><label class="form__label small mb-0">Slug</label>
+                <div class="pt-1"><code>{{.Slug}}</code></div></div>
+            <div class="col-md-2"><label class="form__label small mb-0">Title</label>
+                <input name="text" class="form__input" value="{{.Text}}" maxlength="48" aria-label="Title text"></div>
+            <div class="col-md-2"><label class="form__label small mb-0">Rarity</label>
+                {{$r := .Rarity}}<select name="rarity" class="form__select" aria-label="Rarity">
+                {{range $rar}}<option value="{{.}}"{{if eq . $r}} selected{{end}}>{{.}}</option>{{end}}
+                </select></div>
+            <div class="col-md-3"><label class="form__label small mb-0">How to get it</label>
+                <input name="description" class="form__input" value="{{.Description}}" aria-label="Description"></div>
+            <div class="col-md-1"><label class="form__label small mb-0">Order</label>
+                <input name="ordinal" class="form__input" value="{{.Ordinal}}" inputmode="numeric" aria-label="Order"></div>
+            <div class="col-md-1"><label class="form-check-label small"><input class="form-check-input" type="checkbox" name="active" value="1"{{if .Active}} checked{{end}}> Active</label>
+                <div class="title-rarity-{{.Rarity}} small fw-bold">{{.Text}}</div></div>
+            <div class="col-md-1"><button type="submit" class="button button--sm button--outlined w-100">Save</button></div>
+        </form>
+        {{else}}
+        <p class="text-muted">No titles yet.</p>
+        {{end}}
+    </div>
+</section>
+
+<section class="panelV2 mb-4">
+    <header class="panel__header"><h2 class="panel__heading">New title</h2></header>
+    <div class="panel__body">
+        <form method="post" action="/admin/p/titles/save" class="row g-2 align-items-end">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <input type="hidden" name="active" value="1">
+            <div class="col-md-2"><label class="form__label small mb-0">Slug</label>
+                <input name="slug" class="form__input" placeholder="night-owl" aria-label="Slug"></div>
+            <div class="col-md-2"><label class="form__label small mb-0">Title</label>
+                <input name="text" class="form__input" maxlength="48" placeholder="Night owl" aria-label="Title text"></div>
+            <div class="col-md-2"><label class="form__label small mb-0">Rarity</label>
+                <select name="rarity" class="form__select" aria-label="Rarity">{{range .Rarities}}<option value="{{.}}">{{.}}</option>{{end}}</select></div>
+            <div class="col-md-3"><label class="form__label small mb-0">How to get it</label>
+                <input name="description" class="form__input" placeholder="Claim the daily reward after midnight" aria-label="Description"></div>
+            <div class="col-md-1"><label class="form__label small mb-0">Order</label>
+                <input name="ordinal" class="form__input" value="{{.NextOrder}}" inputmode="numeric" aria-label="Order"></div>
+            <div class="col-md-2"><button type="submit" class="button button--sm button--primary w-100">Create</button></div>
+        </form>
+    </div>
+</section>
+
+<section class="panelV2 mb-4">
+    <header class="panel__header"><h2 class="panel__heading">Grant a title</h2></header>
+    <div class="panel__body">
+        <form method="post" action="/admin/p/titles/grant" class="row g-2 align-items-end">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <div class="col-md-3"><label class="form__label small mb-0">Member</label>
+                <input name="username" class="form__input" placeholder="username" aria-label="Username"></div>
+            <div class="col-md-3"><label class="form__label small mb-0">Title</label>
+                <select name="slug" class="form__select" aria-label="Title">{{range .Titles}}{{if .Active}}<option value="{{.Slug}}">{{.Text}} ({{.Rarity}})</option>{{end}}{{end}}</select></div>
+            <div class="col-md-2"><button type="submit" class="button button--sm button--primary w-100">Grant</button></div>
+        </form>
+    </div>
+</section>
+{{end}}

@@ -129,13 +129,23 @@ func TestCleanTitleLengthIsRunesNotBytes(t *testing.T) {
 	}
 }
 
-// TestTitleUnlockCannotBeWornAsAnEffect. The right to a title is stored in the
-// same table as the effects, under a prefixed pseudo-slug — so the thing that
-// stops somebody equipping "grant:custom-title" as a name effect is that the
-// catalogue does not contain it.
-func TestTitleUnlockCannotBeWornAsAnEffect(t *testing.T) {
-	if !strings.HasPrefix(titleUnlock, "grant:") {
-		t.Errorf("titleUnlock = %q; the prefix is what keeps it out of the catalogue's namespace", titleUnlock)
+// cleanTitleDef is the admin form's gate: a usable slug, readable text, and a
+// rarity on the ladder.
+func TestCleanTitleDef(t *testing.T) {
+	d, problem := cleanTitleDef(TitleDef{Slug: " Night-Owl ", Text: "  Night\nowl ", Rarity: "rare"})
+	if problem != "" || d.Slug != "night-owl" || d.Text != "Night owl" {
+		t.Errorf("good def = %+v, %q", d, problem)
+	}
+	for _, bad := range []TitleDef{
+		{Slug: "", Text: "x", Rarity: "rare"},
+		{Slug: "has space", Text: "x", Rarity: "rare"},
+		{Slug: "ok", Text: "   ", Rarity: "rare"},
+		{Slug: "ok", Text: "x", Rarity: "epic"},
+		{Slug: "ok", Text: strings.Repeat("a", titleMax+1), Rarity: "rare"},
+	} {
+		if _, problem := cleanTitleDef(bad); problem == "" {
+			t.Errorf("accepted %+v", bad)
+		}
 	}
 }
 

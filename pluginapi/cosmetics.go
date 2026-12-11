@@ -34,7 +34,7 @@ const CosmeticsName = "cosmetics.effects"
 // attached to.
 const (
 	SlotName    = "name"    // the username, wherever it is drawn
-	SlotTitle   = "title"   // the member's own approved title, under the name
+	SlotTitle   = "title"   // the effect on the title the member wears, under the name
 	SlotAvatar  = "avatar"  // a frame around the picture
 	SlotProfile = "profile" // the ground behind their profile card
 )
@@ -370,14 +370,18 @@ func EffectClass(slug string) string {
 // Worn is what one member has on: slot -> effect slug.
 type Worn map[string]string
 
-// Title is a member's own words, after staff have passed them.
+// Title is the title a member chose to wear: one of the site's catalogue
+// titles, earned from an achievement, bought, or granted (operator,
+// 2026-12-10: no more make-your-own; titles are collected and picked).
 //
-// Its own type rather than a string on Worn because it is a different KIND of
-// thing: an effect comes from a fixed catalogue and a title is text somebody
-// typed, which is why one is bought and worn and the other is bought,
-// submitted, and approved.
+// Its own type rather than a string on Worn because it carries its words and
+// its colour, not just an effect slug.
 type Title struct {
 	Text string
+	// Rarity is the title's colour, on the store's ladder: common, rare,
+	// legendary or mythic. A renderer draws it as the class
+	// "title-rarity-<rarity>".
+	Rarity string
 	// FX is the effect worn in the title slot, resolved alongside so a caller
 	// rendering the title has everything in one place.
 	FX string
@@ -399,10 +403,9 @@ type CosmeticResolver interface {
 	// forty different view models, most of which never carried an id.
 	Equipped(ctx context.Context) (map[string]Worn, error)
 
-	// ApprovedTitles returns username -> the words staff have passed. Only
-	// approved ones: a pending title is not published anywhere, which is the
-	// whole point of there being a queue.
-	ApprovedTitles(ctx context.Context) (map[string]string, error)
+	// WornTitles returns username -> the catalogue title they wear (Text and
+	// Rarity; FX is filled by MemberTitle). Only members wearing one.
+	WornTitles(ctx context.Context) (map[string]Title, error)
 }
 
 // Cosmetics resolves the registered implementation. Absent is normal — a site
@@ -453,7 +456,7 @@ const fxTTL = 5 * time.Second
 var fxCache struct {
 	mu       sync.RWMutex
 	worn     map[string]Worn
-	titles   map[string]string
+	titles   map[string]Title
 	loadedAt time.Time
 }
 
@@ -487,26 +490,27 @@ func SlotClass(c *core.Core, slot, name string) string {
 // NameClass is the common case: the effect on a username.
 func NameClass(c *core.Core, name string) string { return SlotClass(c, SlotName, name) }
 
-// MemberTitle returns a member's approved title and the effect worn on it.
-// Empty text means they have none, which is almost everybody.
+// MemberTitle returns the title a member wears and the effect worn on it.
+// Empty text means they wear none, which is almost everybody.
 func MemberTitle(c *core.Core, name string) Title {
 	if name == "" {
 		return Title{}
 	}
 	fxCache.mu.RLock()
 	fresh := time.Since(fxCache.loadedAt) < fxTTL
-	text := fxCache.titles[name]
+	t := fxCache.titles[name]
 	fxCache.mu.RUnlock()
 	if !fresh {
 		refreshCosmeticCache(c)
 		fxCache.mu.RLock()
-		text = fxCache.titles[name]
+		t = fxCache.titles[name]
 		fxCache.mu.RUnlock()
 	}
-	if text == "" {
+	if t.Text == "" {
 		return Title{}
 	}
-	return Title{Text: text, FX: SlotClass(c, SlotTitle, name)}
+	t.FX = SlotClass(c, SlotTitle, name)
+	return t
 }
 
 // refreshCosmeticCache reloads both maps.
@@ -532,7 +536,7 @@ func refreshCosmeticCache(c *core.Core) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	worn, wErr := res.Equipped(ctx)
-	titles, tErr := res.ApprovedTitles(ctx)
+	titles, tErr := res.WornTitles(ctx)
 	// The clock moves either way. A failed read must not make every subsequent
 	// render retry the same failing query for every name on the page — being
 	// wrong here costs decoration, and hammering a struggling database costs

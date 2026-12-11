@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -12,191 +13,219 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// Custom titles — the one part of this plugin that publishes words somebody
-// typed, and therefore the only part with a staff queue.
+// Titles (operator, 2026-12-10). A member has a username, a role, a rank, a
+// community and a TITLE: one line under the name, picked from the titles they
+// hold. Titles are a catalogue the operator defines. Most are earned from
+// achievements (the reward's "title" payout), some are sold in the store, and
+// an admin can grant one. Each has its own colour from the store's rarity
+// ladder, and wearing one is optional.
 //
-// THE RIGHT IS BOUGHT, THE WORDS ARE REVIEWED. Buying unlocks the ability to
-// have a title; it does not publish one. What gets published is whatever staff
-// pass, which means the shop can sell this without selling anybody a billboard.
+// This replaced the custom title: the right to type your own words, reviewed
+// by staff in a queue. Nobody held one when it went (2026-12-10), and the old
+// table (cosmetic_titles) is left in place because migrations are append-only.
 
-// titleUnlock is the pseudo-slug an unlock is stored under in cosmetic_owned.
-//
-// The same table as the effects, deliberately: "may this member have a title"
-// and "does this member own the gold aura" are the same question about the same
-// person, they expire the same way, and a second table would need its own copy
-// of the extend-never-truncate rule that Unlock already gets right.
-//
-// Prefixed so it can never collide with a catalogue slug — EffectBySlug refuses
-// it, so it can never be equipped as an effect either.
-const titleUnlock = "grant:custom-title"
-
-// titleMax bounds a title. Short enough to sit under a username without
-// becoming the page, long enough for a real joke.
+// titleMax bounds a title's text. Short enough to sit under a username without
+// becoming the page.
 const titleMax = 48
 
-// Title states.
-const (
-	TitlePending  = "pending"
-	TitleApproved = "approved"
-	TitleRejected = "rejected"
-)
+// titleRarities is the colour ladder, the store's.
+var titleRarities = []string{"common", "rare", "legendary", "mythic"}
 
-// MemberTitle is one member's title, in whatever state it is in.
-type MemberTitle struct {
-	UserID int64 `db:"user_id"`
-	// Text is what they have PROPOSED — the words in the queue.
-	Text string `db:"text"`
-	// Published is what is SHOWING under their name right now.
-	//
-	// Separate from Text because a member editing an approved title is
-	// proposing new words, not withdrawing the old ones: with one column, the
-	// title vanished from every page the instant they pressed send and stayed
-	// gone until a moderator got round to them. It also gives the queue
-	// something to compare against, which is the difference between "they
-	// asked for this" and "they changed something already approved into this".
-	Published   string     `db:"published"`
-	State       string     `db:"state"`
-	SubmittedAt time.Time  `db:"submitted_at"`
-	ReviewedAt  *time.Time `db:"reviewed_at"`
-	ReviewedBy  *int64     `db:"reviewed_by"`
-	Reason      string     `db:"reason"`
+func validRarity(r string) bool {
+	for _, x := range titleRarities {
+		if x == r {
+			return true
+		}
+	}
+	return false
+}
+
+var titleSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+
+// TitleDef is one catalogue title.
+type TitleDef struct {
+	Slug        string `db:"slug"`
+	Text        string `db:"text"`
+	Rarity      string `db:"rarity"`
+	Description string `db:"description"`
+	Active      bool   `db:"active"`
+	Ordinal     int    `db:"ordinal"`
+}
+
+// HeldTitle is one title in a member's collection.
+type HeldTitle struct {
+	Slug      string    `db:"slug"`
+	Source    string    `db:"source"`
+	GrantedAt time.Time `db:"granted_at"`
+}
+
+// errUnknownTitle is a grant naming a title that does not exist or is
+// retired.
+var errUnknownTitle = errors.New("cosmetics: no such active title")
+
+// cleanTitleDef validates an admin's title, returning it normalised, or a
+// sentence saying what is wrong.
+func cleanTitleDef(d TitleDef) (TitleDef, string) {
+	d.Slug = strings.TrimSpace(strings.ToLower(d.Slug))
+	if !titleSlugRe.MatchString(d.Slug) {
+		return d, "the slug must be lower-case letters, digits and dashes, up to 40"
+	}
+	text, ok := cleanTitle(d.Text)
+	if !ok {
+		return d, fmt.Sprintf("the title must be readable text, up to %d characters", titleMax)
+	}
+	d.Text = text
+	if !validRarity(d.Rarity) {
+		return d, "pick a rarity: common, rare, legendary or mythic"
+	}
+	d.Description = strings.TrimSpace(d.Description)
+	return d, ""
 }
 
 // TitleStore is the titles half of the store.
 type TitleStore interface {
-	// SubmitTitle records a member's words, waiting for staff.
-	SubmitTitle(ctx context.Context, userID int64, text string) error
-
-	// TitleOf returns one member's title in any state, for their own page.
-	TitleOf(ctx context.Context, userID int64) (MemberTitle, bool, error)
-
-	// PendingTitles is the staff queue, oldest first.
-	PendingTitles(ctx context.Context, limit int) ([]MemberTitle, error)
-
-	// ReviewTitle passes or refuses one. reason is shown to the member and is
-	// required for a refusal — see the handler.
-	ReviewTitle(ctx context.Context, userID, byUser int64, approve bool, reason string) (bool, error)
-
-	// ApprovedTitles is the renderer's query: user_id -> the words currently
-	// SHOWING, which is not the same as the words in the row — see Published.
-	ApprovedTitles(ctx context.Context) (map[int64]string, error)
+	// ListTitles is the catalogue in display order; retired ones only when
+	// asked (the admin page).
+	ListTitles(ctx context.Context, includeRetired bool) ([]TitleDef, error)
+	// SaveTitle creates or updates one, by slug.
+	SaveTitle(ctx context.Context, d TitleDef) error
+	// GrantTitle adds an active title to a member's collection; false when
+	// they already hold it, errUnknownTitle when there is no such active
+	// title.
+	GrantTitle(ctx context.Context, userID int64, slug, source string) (bool, error)
+	// HeldTitles is a member's collection, by slug.
+	HeldTitles(ctx context.Context, userID int64) (map[string]HeldTitle, error)
+	// WearTitle puts one on, or takes it off when slug is empty. False when
+	// the member does not hold that active title.
+	WearTitle(ctx context.Context, userID int64, slug string) (bool, error)
+	// WornTitle is the slug a member wears, "" for none.
+	WornTitle(ctx context.Context, userID int64) (string, error)
+	// WornTitles is the renderer's query: user_id -> the active title worn.
+	WornTitles(ctx context.Context) (map[int64]TitleDef, error)
 }
 
 var _ TitleStore = (*PGStore)(nil)
 
-// SubmitTitle stores a submission, replacing whatever was there.
-//
-// Resubmitting always returns to pending, including over an APPROVED title, and
-// that is the point rather than an oversight: a member who edits their approved
-// title is proposing new words, and publishing them unreviewed would make the
-// queue trivially bypassable — submit something harmless, get it passed, edit
-// it into anything.
-func (s *PGStore) SubmitTitle(ctx context.Context, userID int64, text string) error {
+const titleDefCols = `slug, text, rarity, description, active, ordinal`
+
+func (s *PGStore) ListTitles(ctx context.Context, includeRetired bool) ([]TitleDef, error) {
+	var out []TitleDef
+	if err := s.sel(ctx, &out, `SELECT `+titleDefCols+` FROM title_catalog
+		 WHERE active OR $1 ORDER BY ordinal, text`, includeRetired); err != nil {
+		return nil, fmt.Errorf("list titles: %w", err)
+	}
+	return out, nil
+}
+
+func (s *PGStore) SaveTitle(ctx context.Context, d TitleDef) error {
 	return s.db.WithTx(ctx, func(tx *sqlx.Tx) error {
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO cosmetic_titles (user_id, text, state, submitted_at,
-			                             reviewed_at, reviewed_by, reason)
-			VALUES ($1, $2, 'pending', NOW(), NULL, NULL, '')
-			ON CONFLICT (user_id) DO UPDATE
-			   SET text = EXCLUDED.text,
-			       state = 'pending',
-			       submitted_at = NOW(),
-			       reviewed_at = NULL,
-			       reviewed_by = NULL,
-			       reason = ''
-			   -- published is deliberately untouched: what is showing stays
-			   -- showing until the new words pass.
-			   `, userID, text)
+			INSERT INTO title_catalog (`+titleDefCols+`) VALUES ($1, $2, $3, $4, $5, $6)
+			ON CONFLICT (slug) DO UPDATE
+			   SET text = EXCLUDED.text, rarity = EXCLUDED.rarity,
+			       description = EXCLUDED.description, active = EXCLUDED.active,
+			       ordinal = EXCLUDED.ordinal`,
+			d.Slug, d.Text, d.Rarity, d.Description, d.Active, d.Ordinal)
 		return err
 	})
 }
 
-const titleCols = `user_id, text, published, state, submitted_at, reviewed_at, reviewed_by, reason`
-
-func (s *PGStore) TitleOf(ctx context.Context, userID int64) (MemberTitle, bool, error) {
-	var t MemberTitle
+func (s *PGStore) GrantTitle(ctx context.Context, userID int64, slug, source string) (bool, error) {
+	var granted bool
 	err := s.db.WithTx(ctx, func(tx *sqlx.Tx) error {
-		return tx.GetContext(ctx, &t,
-			`SELECT `+titleCols+` FROM cosmetic_titles WHERE user_id = $1`, userID)
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return MemberTitle{}, false, nil
-	}
-	if err != nil {
-		return MemberTitle{}, false, fmt.Errorf("title of: %w", err)
-	}
-	return t, true, nil
-}
-
-func (s *PGStore) PendingTitles(ctx context.Context, limit int) ([]MemberTitle, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 200
-	}
-	var rows []MemberTitle
-	if err := s.sel(ctx, &rows, `
-		SELECT `+titleCols+` FROM cosmetic_titles
-		 WHERE state = 'pending'
-		 ORDER BY submitted_at ASC
-		 LIMIT $1`, limit); err != nil {
-		return nil, fmt.Errorf("pending titles: %w", err)
-	}
-	return rows, nil
-}
-
-// ReviewTitle passes or refuses.
-//
-// The state is checked in the statement, so two moderators opening the queue
-// together cannot both decide the same title — the second writes nothing and is
-// told the first got there.
-func (s *PGStore) ReviewTitle(ctx context.Context, userID, byUser int64, approve bool, reason string) (bool, error) {
-	state := TitleRejected
-	if approve {
-		state = TitleApproved
-	}
-	var n int64
-	err := s.db.WithTx(ctx, func(tx *sqlx.Tx) error {
-		res, err := tx.ExecContext(ctx, `
-			UPDATE cosmetic_titles
-			   SET state = $2, reviewed_at = NOW(), reviewed_by = $3, reason = $4,
-			       -- Approving is what PUBLISHES. Turning down leaves whatever
-			       -- was already showing exactly where it was, which is the
-			       -- whole point of the two columns: a refused edit costs a
-			       -- member nothing they already had.
-			       published = CASE WHEN $2 = 'approved' THEN text ELSE published END
-			 WHERE user_id = $1 AND state = 'pending'`,
-			userID, state, byUser, reason)
+		var active bool
+		err := tx.QueryRowContext(ctx, `SELECT active FROM title_catalog WHERE slug = $1`, slug).Scan(&active)
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && !active) {
+			return errUnknownTitle
+		}
 		if err != nil {
 			return err
 		}
-		n, err = res.RowsAffected()
-		return err
+		res, err := tx.ExecContext(ctx, `
+			INSERT INTO member_titles (user_id, slug, source) VALUES ($1, $2, $3)
+			ON CONFLICT (user_id, slug) DO NOTHING`, userID, slug, source)
+		if err != nil {
+			return err
+		}
+		n, _ := res.RowsAffected()
+		granted = n > 0
+		return nil
 	})
-	if err != nil {
-		return false, fmt.Errorf("review title: %w", err)
-	}
-	return n > 0, nil
+	return granted, err
 }
 
-func (s *PGStore) ApprovedTitles(ctx context.Context) (map[int64]string, error) {
+func (s *PGStore) HeldTitles(ctx context.Context, userID int64) (map[string]HeldTitle, error) {
+	var rows []HeldTitle
+	if err := s.sel(ctx, &rows, `SELECT slug, source, granted_at FROM member_titles WHERE user_id = $1`, userID); err != nil {
+		return nil, fmt.Errorf("held titles: %w", err)
+	}
+	out := make(map[string]HeldTitle, len(rows))
+	for _, r := range rows {
+		out[r.Slug] = r
+	}
+	return out, nil
+}
+
+func (s *PGStore) WearTitle(ctx context.Context, userID int64, slug string) (bool, error) {
+	var ok bool
+	err := s.db.WithTx(ctx, func(tx *sqlx.Tx) error {
+		if slug == "" {
+			_, err := tx.ExecContext(ctx, `DELETE FROM worn_titles WHERE user_id = $1`, userID)
+			ok = err == nil
+			return err
+		}
+		// Only a title the member holds and that is still active: the join is
+		// the whole tampering check, in one statement.
+		res, err := tx.ExecContext(ctx, `
+			INSERT INTO worn_titles (user_id, slug)
+			SELECT m.user_id, m.slug
+			  FROM member_titles m JOIN title_catalog c ON c.slug = m.slug
+			 WHERE m.user_id = $1 AND m.slug = $2 AND c.active
+			ON CONFLICT (user_id) DO UPDATE SET slug = EXCLUDED.slug, updated_at = now()`, userID, slug)
+		if err != nil {
+			return err
+		}
+		n, _ := res.RowsAffected()
+		ok = n > 0
+		return nil
+	})
+	return ok, err
+}
+
+func (s *PGStore) WornTitle(ctx context.Context, userID int64) (string, error) {
+	var slugs []string
+	if err := s.sel(ctx, &slugs, `SELECT slug FROM worn_titles WHERE user_id = $1`, userID); err != nil {
+		return "", fmt.Errorf("worn title: %w", err)
+	}
+	if len(slugs) == 0 {
+		return "", nil
+	}
+	return slugs[0], nil
+}
+
+func (s *PGStore) WornTitles(ctx context.Context) (map[int64]TitleDef, error) {
 	var rows []struct {
-		UserID int64  `db:"user_id"`
-		Text   string `db:"text"`
+		UserID int64 `db:"user_id"`
+		TitleDef
 	}
 	if err := s.sel(ctx, &rows, `
-		SELECT user_id, published AS text FROM cosmetic_titles WHERE published <> ''`); err != nil {
-		return nil, fmt.Errorf("approved titles: %w", err)
+		SELECT w.user_id, c.slug, c.text, c.rarity, c.description, c.active, c.ordinal
+		  FROM worn_titles w JOIN title_catalog c ON c.slug = w.slug
+		 WHERE c.active`); err != nil {
+		return nil, fmt.Errorf("worn titles: %w", err)
 	}
-	out := make(map[int64]string, len(rows))
+	out := make(map[int64]TitleDef, len(rows))
 	for _, r := range rows {
-		out[r.UserID] = r.Text
+		out[r.UserID] = r.TitleDef
 	}
 	return out, nil
 }
 
 // cleanTitle normalises what somebody typed and says whether it is usable.
 //
-// This is NOT moderation — staff do that, and no amount of character filtering
-// substitutes for a person reading it. What it does is remove the tricks that
+// Titles are written by staff now, not members, but the text is still drawn
+// beside other people's names on every page, so the same rules hold. What it
+// does is remove the tricks that
 // are about the RENDERING rather than the words: control characters, the
 // bidirectional overrides that let text escape its own element and reorder the
 // line around it, combining marks stacked deep enough to paint over the rows

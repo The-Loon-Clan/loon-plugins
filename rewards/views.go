@@ -51,7 +51,10 @@ type adminVM struct {
 	// design), which is why the template test below counts tokens per form.
 	CSRFToken string
 
-	Boxes      []string
+	Boxes []string
+	// Titles is the cosmetics catalogue, for the title line's picker; empty
+	// on a host without the cosmetics plugin.
+	Titles     []pluginapi.TitleInfo
 	PickedBox  string
 	BoxEntries []LootboxEntry
 	BoxTotal   int
@@ -207,6 +210,11 @@ func (p *Plugin) renderPageBox(ctx context.Context, tmpl, msg, errMsg, box, csrf
 	if boxes, berr := p.admin.LootboxSlugs(ctx); berr == nil {
 		vm.Boxes = boxes
 	}
+	if g, ok := pluginapi.LookupTitleGranter(p.core); ok {
+		if titles, terr := g.Titles(ctx); terr == nil {
+			vm.Titles = titles
+		}
+	}
 	// Deliberately not fatal: a validator that can take the page down with it
 	// is worse than no validator, and the page's first job is to show state.
 	if vm.Findings, err = p.Validate(ctx); err != nil {
@@ -320,6 +328,10 @@ func (p *Plugin) rewardFromForm(gc *gin.Context, slug string, enabled bool) (r R
 	// hand-crafted POST, which is the state the medal line was found in.
 	if target := strings.TrimSpace(gc.PostForm("lootbox")); target != "" {
 		r.Payouts = append(r.Payouts, Payout{Kind: PayoutLootbox, Target: target})
+	}
+	// A title line: the member gets a title from the cosmetics catalogue.
+	if target := strings.TrimSpace(gc.PostForm("title")); target != "" {
+		r.Payouts = append(r.Payouts, Payout{Kind: PayoutTitle, Target: target})
 	}
 	if len(r.Payouts) == 0 {
 		return r, "a reward with no payout lines would grant nothing"

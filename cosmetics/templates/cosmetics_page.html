@@ -28,16 +28,9 @@
             <span>
                 {{if eq .Err "notowned"}}You do not own that. Buy it in the shop first — or it may have run out while this page was open.
                 {{else if eq .Err "unknown"}}That does not go there.
-                {{else if eq .Err "notitle"}}You need the custom title item from the shop before you can propose one.
-                {{else if eq .Err "badtitle"}}That title cannot be used. Keep it short, on one line, and made of letters people can read.
+                {{else if eq .Err "nottitle"}}You do not have that title yet.
                 {{else}}That did not work.{{end}}
             </span>
-        </p>
-        {{end}}
-        {{if .Sent}}
-        <p class="notice notice--success">
-            <svg class="icon notice__icon" aria-hidden="true"><use href="#check"></use></svg>
-            <span>Sent to staff. It appears under your name once somebody has read it.</span>
         </p>
         {{end}}
         <p class="m-0 text-muted">
@@ -47,64 +40,43 @@
     </div>
 </section>
 
-{{/* ------------------------------------------------------------------ title */}}
-<section class="panelV2 mb-4">
+{{/* ------------------------------------------------------------------ title
+     The titles you hold, one to wear or none, and the rest of the catalogue
+     with how to get each. Coloured by rarity (title-rarity-*, host CSS). */}}
+<section class="panelV2 mb-4" id="titles">
     <header class="panel__header">
         <h2 class="panel__heading">
             <svg class="icon panel__heading-icon" aria-hidden="true"><use href="#tag"></use></svg>
             Your title
         </h2>
-        {{with .Title}}{{if .Allowed}}
-        <div class="panel__actions">
-            {{if eq .State "pending"}}<span class="tag">Waiting for staff</span>
-            {{else if eq .State "approved"}}<span class="tag tag--success">Showing</span>
-            {{else if eq .State "rejected"}}<span class="tag">Turned down</span>{{end}}
-        </div>
-        {{end}}{{end}}
     </header>
     <div class="panel__body">
-        {{with .Title}}
-        {{if .Allowed}}
-            {{if eq .State "rejected"}}
-            {{/* The reason, verbatim and to the member. A rejection with no
-                 reason is one they simply resubmit. */}}
-            <p class="notice notice--warning">
-                <svg class="icon notice__icon" aria-hidden="true"><use href="#info"></use></svg>
-                <span>Turned down{{if .Reviewed}} on {{date .Reviewed}}{{end}}: {{.Reason}}</span>
-            </p>
-            {{end}}
-            {{/* What everybody else sees, when it is not what is in the box.
-                 During a review the OLD title is still up — which is the point
-                 of migration 003 — and somebody who edited theirs would
-                 otherwise assume the change went live. */}}
-            {{if and .Showing (ne .Showing .Text)}}
-            <p class="small text-muted">Currently under your name: <q>{{.Showing}}</q></p>
-            {{end}}
-            <form class="form" method="post" action="/p/cosmetics/title">
-                <input type="hidden" name="_csrf" value="{{$.CSRF}}">
-                <div class="form__group">
-                    <label class="form__label" for="title-text">Words under your name</label>
-                    <input class="form__input" id="title-text" name="text" maxlength="{{.Max}}"
-                           value="{{.Text}}" placeholder="Keeper of the par2s">
-                    {{/* Said plainly and up front. Somebody who submits and
-                         sees nothing change has been given no way to tell
-                         "waiting" from "broken". */}}
-                    <p class="form__help">
-                        Staff read every title before it appears, including a change to one
-                        already showing. Up to {{.Max}} characters.
-                    </p>
-                </div>
-                <button class="form__button form__button--filled" type="submit">
-                    <svg class="icon" aria-hidden="true"><use href="#send"></use></svg>Send to staff
-                </button>
-            </form>
-        {{else}}
-        <p class="m-0 text-muted">
-            A custom title is your own words under your name. The right to propose one
-            is in the <a href="/store">shop</a>; the words themselves are read by staff
-            before they appear.
-        </p>
+        {{if .Titles}}
+        <form method="post" action="/p/cosmetics/wear-title" class="title-pick">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <label class="title-pick__opt">
+                <input type="radio" name="slug" value=""{{if not .WearingTitle}} checked{{end}}>
+                <span class="title-pick__text text-muted">No title</span>
+            </label>
+            {{range .Titles}}{{if .Held}}
+            <label class="title-pick__opt">
+                <input type="radio" name="slug" value="{{.Slug}}"{{if .Worn}} checked{{end}}>
+                <span class="title-pick__text title-rarity-{{.Rarity}}">{{.Text}}</span>
+                <span class="title-pick__rarity">{{.Rarity}}</span>
+            </label>
+            {{end}}{{end}}
+            <button class="form__button form__button--filled" type="submit">Wear</button>
+        </form>
+        {{if .ToCollect}}
+        <h3 class="title-pick__sub">Still to collect</h3>
+        <ul class="title-locked">
+            {{range .Titles}}{{if not .Held}}
+            <li><span class="title-rarity-{{.Rarity}}">{{.Text}}</span>{{with .Description}} <span class="text-muted">&middot; {{.}}</span>{{end}}</li>
+            {{end}}{{end}}
+        </ul>
         {{end}}
+        {{else}}
+        <p class="m-0 text-muted">No titles yet. Titles come from achievements, and some are in the <a href="/store">store</a>.</p>
         {{end}}
     </div>
 </section>

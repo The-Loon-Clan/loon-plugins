@@ -62,7 +62,7 @@ func init() {
 // under pluginapi.StoreItemTypePrefix.
 const (
 	itemKind  = "cosmetic"
-	titleKind = "custom_title"
+	titleKind = "title"
 )
 
 // pagePath is the member's own page: what they own, and what they are wearing.
@@ -79,10 +79,14 @@ func (p *Plugin) Metadata() core.Metadata {
 	return core.Metadata{
 		Name:        "cosmetics",
 		Version:     "0.1.0",
-		Description: "Name effects, avatar frames, profile grounds and reviewed custom titles. The only rewards on the site anybody else can see.",
+		Description: "Name effects, avatar frames, profile grounds and collectible titles. The only rewards on the site anybody else can see.",
 		Migrations:  migrations,
-		Processes:   []string{"web"},
-		Flavours:    []string{core.FlavourAny},
+		// The worker too, for the title granter alone: an achievement pays its
+		// reward from the scoring job, which runs there, and a "title" payout
+		// with no granter registered could never settle (the same gap medals
+		// had).
+		Processes: []string{"web", "worker"},
+		Flavours:  []string{core.FlavourAny},
 	}
 }
 
@@ -93,6 +97,16 @@ func (p *Plugin) Provision(c *core.Core) error {
 		return fmt.Errorf("cosmetics: Core.Storage.SchemaDB is nil")
 	}
 	p.st = NewPGStore(db)
+
+	// The title granter first, and on the worker nothing else.
+	if err := c.Register(pluginapi.TitleGranterName, pluginapi.TitleGranter(titleGranter{p: p})); err != nil {
+		return fmt.Errorf("cosmetics: register title granter: %w", err)
+	}
+	if c.Process == "worker" {
+		return nil
+	}
+
+	pluginapi.RegisterStylesheet(c, "cosmetics", titleCSS)
 
 	if err := declareEvents(c); err != nil {
 		return fmt.Errorf("cosmetics: declaring events: %w", err)
@@ -111,40 +125,36 @@ func (p *Plugin) Provision(c *core.Core) error {
 	// The buy side. One kind; the item's reward_ref decides whether a def sells
 	// ONE effect or lets the member choose — see Describe.
 	c.Register(pluginapi.StoreItemTypePrefix+itemKind, itemType{p: p})
-	// The RIGHT to have a title, which is a different purchase from an effect:
-	// it publishes nothing on its own, it unlocks a form whose output staff
-	// review. Its own kind rather than a magic reward_ref on the one above,
-	// because the two grant genuinely different things and the admin picking
-	// from a dropdown should see both.
+	// Catalogue titles, sold one per item (reward_ref = the title's slug).
 	c.Register(pluginapi.StoreItemTypePrefix+titleKind, titleItemType{p: p})
 
 	if err := c.RegisterView(core.View{
 		Slug:        "cosmetics",
 		MinRole:     core.RoleUser,
 		Title:       "Appearance",
-		Description: "What you look like on the site — your name, your title, your picture, your profile.",
+		Description: "What you look like on the site: your name, your title, your picture, your profile.",
 		Slot:        core.SlotSitePage,
 		Nav:         core.NavHint{Group: "Account"},
 		Render:      p.page,
 		Actions: map[string]func(*gin.Context) (template.HTML, error){
-			"equip": p.equip,
-			"title": p.submitTitle,
+			"equip":      p.equip,
+			"wear-title": p.wearTitle,
 		},
 	}); err != nil {
 		return fmt.Errorf("cosmetics: register view: %w", err)
 	}
-	// The queue. Titles are the only thing here that publishes words somebody
-	// typed, so they are the only thing here with a staff surface.
+	// The title catalogue: define, retire, and grant by hand.
 	if err := c.RegisterView(core.View{
 		Slug:        "titles",
-		Title:       "Custom titles",
-		Description: "Words members want under their name, waiting to be read.",
+		Title:       "Titles",
+		Description: "The titles members collect and wear: earned, bought or granted.",
 		Slot:        core.SlotAdminPage,
-		MinRole:     core.RoleMod,
-		Nav:         core.NavHint{Group: "Moderation"},
-		Render:      p.queuePage,
+		MinRole:     core.RoleAdmin,
+		Nav:         core.NavHint{Group: "Economy"},
+		Render:      p.titlesAdmin,
 		Actions: map[string]func(*gin.Context) (template.HTML, error){
-			"review": p.review,
+			"save":  p.adminSaveTitle,
+			"grant": p.adminGrantTitle,
 		},
 	}); err != nil {
 		return fmt.Errorf("cosmetics: register titles view: %w", err)
@@ -207,13 +217,13 @@ func (r resolver) Equipped(ctx context.Context) (map[string]pluginapi.Worn, erro
 	return out, nil
 }
 
-// ApprovedTitles returns username -> the words staff have passed.
-func (r resolver) ApprovedTitles(ctx context.Context) (map[string]string, error) {
+// WornTitles returns username -> the catalogue title they wear.
+func (r resolver) WornTitles(ctx context.Context) (map[string]pluginapi.Title, error) {
 	p := r.p
 	if p.st == nil || p.users == nil {
 		return nil, nil
 	}
-	byID, err := p.st.ApprovedTitles(ctx)
+	byID, err := p.st.WornTitles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -221,10 +231,10 @@ func (r resolver) ApprovedTitles(ctx context.Context) (map[string]string, error)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]string, len(byID))
-	for id, text := range byID {
+	out := make(map[string]pluginapi.Title, len(byID))
+	for id, d := range byID {
 		if name := names[id]; name != "" {
-			out[name] = text
+			out[name] = pluginapi.Title{Text: d.Text, Rarity: d.Rarity}
 		}
 	}
 	return out, nil
