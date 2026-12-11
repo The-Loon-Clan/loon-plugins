@@ -144,7 +144,7 @@
                     {{else if eq .UserRole "mod"}}<span class="role-badge role-mod">Mod</span>
                     {{else if eq .UserRole "contributor"}}<span class="role-badge role-contributor">Contributor</span>
                     {{else}}<span class="role-badge role-user">Member</span>{{end}}
-                    {{with rankTenure .UserID}}{{if .Name}}<span class="rank-tenure badge bg-{{.Color}}" title="{{.Name}}{{if .Lifetime}}, for life{{else if not .Since.IsZero}}, held since {{.Since.Format "2 Jan 2006"}}{{end}}"><svg class="icon" aria-hidden="true"><use href="#{{if .Lifetime}}star{{else}}clock{{end}}"></use></svg>{{.Name}}{{with .Short}} &middot; {{.}}{{end}}</span>{{end}}{{end}}
+                    {{with rankTenure .UserID}}{{if .Name}}<span class="rank-tenure badge bg-{{.Color}}" title="{{.Name}}{{if .Lifetime}}, for life{{else if not .Since.IsZero}}, held since {{.Since.Format "2 Jan 2006"}}{{end}}">{{if .Lifetime}}<svg class="icon" aria-hidden="true"><use href="#star"></use></svg>{{end}}{{.Name}}{{if .Lifetime}} &middot; for life{{end}}</span>{{end}}{{end}}
                     </div>
                     {{/* The title they wear, from the catalogue, in its rarity
                          colour (title-rarity-*, host CSS). */}}

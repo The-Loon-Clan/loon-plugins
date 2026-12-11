@@ -26,21 +26,10 @@
                 <h1>Keep {{site}} running</h1>
                 <p>{{siteCap}} is 100% community-funded. Your support keeps the servers online and the indexer growing.</p>
             </div>
-            {{if .AddressesHidden}}
-            <p class="donate-hero__funded">✓ Every goal is funded, so donations are paused until the next reset. Thank you.</p>
-            {{else}}
-            {{/* data-ppd / data-mult: the points curve (PointsForDollars),
-                 so the page shows what a donation is credited as it is
-                 typed. The script at the end of the page reads them. */}}
-            <form method="POST" action="/donate/checkout" class="donate-hero__form" data-donate-form
-                  data-ppd="{{.PointsConfig.PointsPerDollar}}" data-mult="{{.PointsConfig.MultiplierPer10}}">
-                <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
-                <label class="visually-hidden" for="donate-amount">Amount in US dollars</label>
-                <span class="donate-hero__amount"><span aria-hidden="true">$</span><input id="donate-amount" name="amount" type="number" min="1" max="10000" step="1" value="10" required></span>
-                <button type="submit" class="btn btn-primary">♡ Donate</button>
-                <span class="donate-hero__points" data-donate-points aria-live="polite"></span>
-            </form>
-            {{end}}
+            {{/* The Donate form lives beside the tier track now (operator,
+                 2026-12-11: "move the donation button near it"); this jumps
+                 there. */}}
+            <a class="btn btn-primary" href="#donate-panel">♡ Donate</a>
         </div>
         {{if eq .Err "donate-amount"}}<div class="notice notice--warning mb-3"><span>Pick an amount between $1 and $10,000.</span></div>
         {{else if .Err}}<div class="notice notice--warning mb-3"><span>That didn't go through. Please try again.</span></div>{{end}}
@@ -334,7 +323,7 @@
                  (operator, 2026-12-11: "give it a background", "more
                  balanced"). */}}
             <div class="col-lg-5 d-flex">
-                <div class="tiers-panel">
+                <div class="tiers-panel" id="donate-panel">
                 <div class="section-head mt-0">
                     <h2>Donator Tiers &amp; Rewards</h2>
                 </div>
@@ -350,6 +339,21 @@
                      achievements track fills along: a dot per tier in its
                      colour, lit once reached, and a rail below each tier
                      filling toward the next. */}}
+            {{if .AddressesHidden}}
+            <p class="donate-hero__funded tiers-panel__funded">✓ Every goal is funded, so donations are paused until the next reset. Thank you.</p>
+            {{else}}
+            {{/* data-ppd / data-mult: the points curve (PointsForDollars),
+                 so the page shows what a donation is credited as it is
+                 typed. The script at the end of the page reads them. */}}
+            <form method="POST" action="/donate/checkout" class="donate-hero__form tiers-panel__form" data-donate-form
+                  data-ppd="{{.PointsConfig.PointsPerDollar}}" data-mult="{{.PointsConfig.MultiplierPer10}}">
+                <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+                <label class="visually-hidden" for="donate-amount">Amount in US dollars</label>
+                <span class="donate-hero__amount"><span aria-hidden="true">$</span><input id="donate-amount" name="amount" type="number" min="1" max="10000" step="1" value="10" required></span>
+                <button type="submit" class="btn btn-primary">♡ Donate</button>
+                <span class="donate-hero__points" data-donate-points aria-live="polite"></span>
+            </form>
+            {{end}}
                 {{if .SignedIn}}
                 <p class="tier-track__you" data-tier-you>
                     {{if .Donated}}You've donated <strong>${{printf "%.0f" .Donated}}</strong> in total.{{else}}You haven't donated yet.{{end}}
