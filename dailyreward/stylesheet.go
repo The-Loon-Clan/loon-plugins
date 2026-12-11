@@ -56,7 +56,10 @@ a.streak-stat__note { color: var(--sk-claim); }
 .streak-help { margin-top: 1rem; color: var(--sk-muted); font-size: var(--fs-sm, .9rem); }
 
 /* The home card (widget.html): claim, streak and the milestone track. */
-.dr-card__body { display: grid; gap: 1rem; padding: 1.25rem 1.5rem; }
+.dr-card { display: flex; flex-direction: column; }
+/* Spread over whatever height the host gives the card (the home page
+   matches it to the Discord card beside it). */
+.dr-card__body { flex: 1; display: grid; gap: 1rem; align-content: space-between; padding: 1.25rem 1.5rem; }
 .dr-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .dr-card__title { margin: 0; font-size: var(--fs-lg, 1.1rem); font-weight: 700; }
 .dr-card__title a { color: inherit; text-decoration: none; }
