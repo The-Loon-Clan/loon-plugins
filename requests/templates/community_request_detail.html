@@ -27,7 +27,12 @@
             <div>
                 <h4 style="font-weight:600;margin-bottom:0.25rem;">{{.Request.Title}}</h4>
                 <div style="font-size:0.82rem;color:var(--text-muted);">
-                    Requested by <strong>{{.Request.Username}}</strong> on {{.Request.CreatedAt.Format "Jan 02, 2006"}}
+                    {{/* The same rule as the "requester-name" partial: a
+                         member's request, or a bulk import filed under the
+                         clicking member's name, gets the site's name widget;
+                         any other automated row's Username is an importer's
+                         label, not a member, so it stays (bold) text. */}}
+                    Requested by {{if .Request.NamesAccount}}{{userTag .Request.Username}}{{else}}<strong>{{.Request.Username}}</strong>{{end}} on {{.Request.CreatedAt.Format "Jan 02, 2006"}}
                     {{if not .Request.UpdatedAt.IsZero}}
                     &middot; Updated {{.Request.UpdatedAt.Format "Jan 02, 2006"}}
                     {{end}}
@@ -466,7 +471,7 @@
                     <li style="padding:0.25rem 0;border-bottom:1px solid var(--border-subtle);">
                         <span class="badge bg-{{if eq .Status "pending"}}warning{{else if eq .Status "approved"}}success{{else}}secondary{{end}}" style="font-size:0.7rem;">{{.Status}}</span>
                         <strong>{{.Action}}</strong>
-                        by <span class="text-muted">{{.ProposerUsername}}</span>
+                        by {{userTag .ProposerUsername}}
                         — {{.Reason}}
                         {{if eq .Status "pending"}}
                         <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 ms-2 vote-action" data-action-id="{{.ID}}" data-vote="approve" style="font-size:0.7rem;">Approve</button>

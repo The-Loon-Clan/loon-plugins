@@ -135,7 +135,11 @@ func (p *Plugin) page(c *gin.Context) (template.HTML, error) {
 		// The viewer's OWN name in every preview, because a swatch of the word
 		// "Sparkle" tells you nothing about what your name will look like — and
 		// the length of a name is most of how an effect reads.
-		"Name":        u.Username,
+		"Name": u.Username,
+		// The role, because every name preview is the site's name widget:
+		// the role colour with no effect, the member colour once one is worn
+		// (or the effect's own, for a tinted one) — what everyone else sees.
+		"Role":        pluginapi.UserTagRoleOf(u.Role),
 		"Tabs":        tabs,
 		"Title":       wearing,
 		"NameClass":   cls(pluginapi.SlotName),
@@ -268,6 +272,14 @@ func (p *Plugin) render(name string, data any) (template.HTML, error) {
 
 func tmplFuncs() template.FuncMap {
 	return template.FuncMap{
+		// nameChip is the member's name as the site's name widget draws it,
+		// wearing the effect class given rather than the one they have on:
+		// each preview is "your name, with THIS". Unlinked, because every
+		// preview sits inside the form, where a profile link would take the
+		// member off the page in the middle of choosing.
+		"nameChip": func(name, role, fxClass string) template.HTML {
+			return pluginapi.BuildUserTag(pluginapi.UserTagOptions{Name: name, Plain: true}, role, fxClass)
+		},
 		"date": func(t *time.Time) string {
 			if t == nil {
 				return ""

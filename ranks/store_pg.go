@@ -352,8 +352,11 @@ func (s *PGStore) Roster(ctx context.Context, groupIDs []int) ([]RosterMember, e
 	}
 	var out []RosterMember
 	err := s.db.WithTx(ctx, func(tx *sqlx.Tx) error {
+		// role comes from the same join so the name widget needs no lookup per
+		// member — a roster can be hundreds of names.
 		rows, err := tx.QueryContext(ctx, `
-			SELECT m.group_id, m.user_id, u.username, coalesce(u.avatar_path, '')
+			SELECT m.group_id, m.user_id, u.username, coalesce(u.avatar_path, ''),
+			       coalesce(u.role::text, '')
 			FROM group_members m
 			JOIN public.user_display u ON u.id = m.user_id
 			WHERE m.group_id = ANY($1)
@@ -365,7 +368,7 @@ func (s *PGStore) Roster(ctx context.Context, groupIDs []int) ([]RosterMember, e
 		defer func() { _ = rows.Close() }()
 		for rows.Next() {
 			var r RosterMember
-			if err := rows.Scan(&r.GroupID, &r.UserID, &r.Username, &r.Avatar); err != nil {
+			if err := rows.Scan(&r.GroupID, &r.UserID, &r.Username, &r.Avatar, &r.Role); err != nil {
 				return err
 			}
 			out = append(out, r)

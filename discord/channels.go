@@ -2,7 +2,11 @@ package discord
 
 import (
 	"context"
+	"errors"
 	"log"
+	"net/http"
+	"net/url"
+	"strings"
 	"sync/atomic"
 
 	"github.com/bwmarrin/discordgo"
@@ -316,6 +320,7 @@ func (d *DiscordBotService) webhookFor(s *discordgo.Session, ch *discordgo.Chann
 		}
 		// Ours: created by this bot. h.User is the creator.
 		if appID != "" && h.User != nil && h.User.ID == appID {
+			d.rememberWebhook(h.ID, true)
 			return webhookURL(h)
 		}
 	}
@@ -329,7 +334,95 @@ func (d *DiscordBotService) webhookFor(s *discordgo.Session, ch *discordgo.Chann
 	// difference between "sending works here" and "sending lands in the one
 	// configured channel whatever the member had open".
 	log.Printf("discord bot: created a send webhook for #%s", ch.Name)
+	d.rememberWebhook(created.ID, true)
 	return webhookURL(created)
+}
+
+// ownWebhook reports whether a message relayed through webhook id was sent by
+// this site: through the operator-configured chat webhook, or through one this
+// bot created for a channel (webhookFor). Only those carry the name of the
+// member who typed the line on the site.
+//
+// Every other webhook in the guild chooses its own display name per message,
+// so it is not the site, whatever it calls itself.
+//
+// Asked per message, so the answer is remembered per id — a webhook's creator
+// never changes. A webhook the bot may not read (403) or that no longer exists
+// (404) is remembered as not ours; any other failure answers "not ours" without
+// being remembered, so the next message asks again. Never "ours" on doubt: the
+// cost of a wrong no is a member's line shown with a plain name, the cost of a
+// wrong yes is a stranger speaking as a member.
+func (d *DiscordBotService) ownWebhook(ctx context.Context, s *discordgo.Session, id string) bool {
+	if id == "" {
+		return false
+	}
+	if id == webhookIDFromURL(d.settings.GetDiscordChatWebhookURL(ctx)) {
+		return true
+	}
+	d.hooksMu.Lock()
+	ours, known := d.ownHooks[id]
+	d.hooksMu.Unlock()
+	if known {
+		return ours
+	}
+	if s == nil || s.State == nil || s.State.User == nil || s.State.User.ID == "" {
+		return false
+	}
+	h, err := d.lookupWebhook(s, id)
+	if err != nil {
+		var rest *discordgo.RESTError
+		if errors.As(err, &rest) && rest.Response != nil &&
+			(rest.Response.StatusCode == http.StatusForbidden || rest.Response.StatusCode == http.StatusNotFound) {
+			d.rememberWebhook(id, false)
+		}
+		return false
+	}
+	ours = h != nil && h.User != nil && h.User.ID == s.State.User.ID
+	d.rememberWebhook(id, ours)
+	return ours
+}
+
+// errNoREST is lookupWebhook's answer on a session discordgo.New did not build.
+var errNoREST = errors.New("discord: session cannot make REST calls")
+
+func (d *DiscordBotService) lookupWebhook(s *discordgo.Session, id string) (*discordgo.Webhook, error) {
+	if d.webhookLookup != nil {
+		return d.webhookLookup(id)
+	}
+	// The guard resolveChannel has, for the same reason: REST on a session
+	// without a rate limiter panics, and this runs in the message handler.
+	if s.Ratelimiter == nil {
+		return nil, errNoREST
+	}
+	return s.Webhook(id)
+}
+
+func (d *DiscordBotService) rememberWebhook(id string, ours bool) {
+	if id == "" {
+		return
+	}
+	d.hooksMu.Lock()
+	defer d.hooksMu.Unlock()
+	if d.ownHooks == nil {
+		d.ownHooks = make(map[string]bool)
+	}
+	d.ownHooks[id] = ours
+}
+
+// webhookIDFromURL is the id in a webhook execute URL
+// (https://discord.com/api[/v10]/webhooks/<id>/<token>), or "".
+func webhookIDFromURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	for i := 0; i+1 < len(parts); i++ {
+		if parts[i] == "webhooks" {
+			return parts[i+1]
+		}
+	}
+	return ""
 }
 
 // webhookURL builds the execute URL. discordgo returns the id and token but no

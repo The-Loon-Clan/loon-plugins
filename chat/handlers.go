@@ -22,8 +22,11 @@ type Handlers struct {
 	// Simple per-user rate limiter: max 1 message per 2 seconds.
 	rateMu  sync.Mutex
 	rateMap map[int]time.Time
-	// core is the mediator, for announcing sends. Nil in tests.
+	// core is the mediator, for announcing sends and for drawing member names
+	// (names.go). Nil in tests, where names draw as pluginapi's fallback chip.
 	core *core.Core
+	// tags remembers drawn member names for a few seconds; see memberTags.
+	tags memberTags
 }
 
 func NewHandlers() *Handlers {
@@ -147,19 +150,43 @@ func (h *Handlers) Recent(c *gin.Context) {
 		deps.JSONError(c, http.StatusInternalServerError, "failed to load history")
 		return
 	}
+	// Each line gains its author's chip (names.go). A backlog this side cannot
+	// read is refused rather than forwarded: see chatLine.
+	lines, err := h.lines(msgs)
+	if err != nil {
+		deps.JSONError(c, http.StatusInternalServerError, "failed to load history")
+		return
+	}
+	users := deps.OnlineUsers()
 	c.JSON(http.StatusOK, gin.H{
-		"messages": msgs,
-		"online":   deps.OnlineCount(),
-		"users":    deps.OnlineUsers(),
+		"messages":   lines,
+		"online":     deps.OnlineCount(),
+		"users":      users,
+		"users_html": h.onlineTags(users),
 	})
 }
 
-// Online returns the current connected chat viewers.
+// Online returns the current connected chat viewers. users_html is the same
+// names drawn as the site's username chip, index for index (names.go).
 func (h *Handlers) Online(c *gin.Context) {
+	users := deps.OnlineUsers()
 	c.JSON(http.StatusOK, gin.H{
-		"online": deps.OnlineCount(),
-		"users":  deps.OnlineUsers(),
+		"online":     deps.OnlineCount(),
+		"users":      users,
+		"users_html": h.onlineTags(users),
 	})
+}
+
+// onlineFrame is the stream's "online" event: the count, the names, and the
+// names drawn as chips.
+func (h *Handlers) onlineFrame() []byte {
+	users := deps.OnlineUsers()
+	b, _ := json.Marshal(gin.H{
+		"count":      deps.OnlineCount(),
+		"users":      users,
+		"users_html": h.onlineTags(users),
+	})
+	return b
 }
 
 // Stream is a Server-Sent Events endpoint. The client opens an EventSource
@@ -190,8 +217,7 @@ func (h *Handlers) Stream(c *gin.Context) {
 	defer onlineTicker.Stop()
 
 	// Send initial online data immediately.
-	onlineData, _ := json.Marshal(gin.H{"count": deps.OnlineCount(), "users": deps.OnlineUsers()})
-	fmt.Fprintf(c.Writer, "event: online\ndata: %s\n\n", onlineData)
+	fmt.Fprintf(c.Writer, "event: online\ndata: %s\n\n", h.onlineFrame())
 	c.Writer.Flush()
 
 	clientGone := c.Request.Context().Done()
@@ -203,12 +229,16 @@ func (h *Handlers) Stream(c *gin.Context) {
 			if !ok {
 				return
 			}
-			// Already encoded by the host — the plugin never decoded it.
-			fmt.Fprintf(c.Writer, "data: %s\n\n", data)
+			// Encoded by the host; decoded here only to add the author's chip
+			// (names.go). A frame that is not a message is not passed on.
+			line := h.frame(data)
+			if line == nil {
+				continue
+			}
+			fmt.Fprintf(c.Writer, "data: %s\n\n", line)
 			c.Writer.Flush()
 		case <-onlineTicker.C:
-			od, _ := json.Marshal(gin.H{"count": deps.OnlineCount(), "users": deps.OnlineUsers()})
-			fmt.Fprintf(c.Writer, "event: online\ndata: %s\n\n", od)
+			fmt.Fprintf(c.Writer, "event: online\ndata: %s\n\n", h.onlineFrame())
 			c.Writer.Flush()
 		}
 	}

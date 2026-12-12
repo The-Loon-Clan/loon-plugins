@@ -74,14 +74,16 @@ type Deps struct {
 	// this surface asks. nil means not signed in.
 	Viewer func(c *gin.Context) *Viewer
 
-	// OwnerRole resolves a ticket author's role NAME, for the role chrome on
-	// the detail page. Absent or erroring, the page falls back to the default
-	// role — which is why a deleted account does not blank the ticket.
+	// OwnerRole resolves an author's role NAME by user id — the ticket owner
+	// and every reply author on the detail page — for the role hint the name
+	// widget draws with and the pill beside it. Absent or erroring, the page
+	// falls back to the default pill and the widget looks the member up by
+	// name — which is why a deleted account does not blank the ticket.
 	OwnerRole func(ctx context.Context, userID int) (string, error)
 
 	// RoleBadge is the host's display data for a role name — colour, label —
-	// rendered by the host's own template, so the plugin never inspects it.
-	// Optional: without it, tickets render without role chrome.
+	// read by the role PILL beside a name, never by the name itself (the name
+	// widget owns name colour). Optional: without it, a neutral pill.
 	RoleBadge func(ctx context.Context, roleName string) any
 
 	// Notifications. Optional as a pair: a host with no notification system

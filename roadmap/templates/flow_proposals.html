@@ -146,7 +146,10 @@
                                 <span class="prop-status prop-status-{{.Status}} ms-1">{{statusLabel .Status}}</span>
                             </div>
                             <div class="prop-meta">
-                                {{userTag .Username}}
+                                {{/* The row JOINed the author's role, so the
+                                     name widget is handed it rather than
+                                     looking it up again per row. */}}
+                                {{userTagRole .Username .UserRole}}
                                 {{if eq .UserRole "admin"}}<span class="role-badge role-admin ms-1">Admin</span>
                                 {{else if eq .UserRole "mod"}}<span class="role-badge role-mod ms-1">Mod</span>
                                 {{else if eq .UserRole "contributor"}}<span class="role-badge role-contributor ms-1">Contributor</span>{{end}}
@@ -459,10 +462,13 @@
                 if (!matches.length) { $dupHint.classList.add('d-none'); return; }
                 let html = '<strong>Already asked?</strong><ul style="margin:0.3rem 0 0 1rem;padding:0;">';
                 for (const m of matches) {
+                    // username_html is the author drawn server-side by the
+                    // site's name widget; the escaped name is only the
+                    // fallback for a payload without it.
                     html += '<li><a href="/flow/proposals#prop-' + m.id + '">'
                           + escapeHtml(m.label)
                           + '</a> <span class="text-muted">— &#9650;'
-                          + (m.vote_count|0) + ' · ' + escapeHtml(m.username)
+                          + (m.vote_count|0) + ' · ' + (m.username_html || escapeHtml(m.username))
                           + '</span></li>';
                 }
                 html += '</ul>';
@@ -760,8 +766,10 @@
             html += '<div class="mt-2">';
             html += '<div style="font-size:0.78rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.3rem;">Discussion (' + (d.comments || []).length + ')</div>';
             for (const c of (d.comments || [])) {
+                // The author arrives drawn by the site's name widget
+                // (username_html), like the body arrives as body_html.
                 html += '<div class="prop-comment">'
-                     +  '<div class="prop-comment-meta"><strong>' + escapeHtml(c.username) + '</strong> · ' + escapeHtml(c.created_at) + '</div>'
+                     +  '<div class="prop-comment-meta">' + (c.username_html || escapeHtml(c.username)) + ' · ' + escapeHtml(c.created_at) + '</div>'
                      +  '<div>' + c.body_html + '</div>'
                      +  '</div>';
             }

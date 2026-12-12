@@ -44,7 +44,14 @@ func (p *Plugin) Metadata() core.Metadata {
 	}
 }
 
+// fxCore is the Core, kept for the name widget the templates draw members'
+// names with (views.go). Package level because the FuncMap is bound once and
+// reads it at RENDER, so a nil before Provision is fine: the widget then draws
+// a correct, member-coloured chip without the host's role and effect.
+var fxCore *core.Core
+
 func (p *Plugin) Provision(c *core.Core) error {
+	fxCore = c
 	// The stylesheet these pages used to carry inline. See stylesheet.go.
 	pluginapi.RegisterStylesheet(c, "requests", requestsCSS)
 	p.process = c.Process

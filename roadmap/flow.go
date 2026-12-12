@@ -607,12 +607,16 @@ func (h *Handlers) SimilarProposals(c *gin.Context) {
 		Status    string `json:"status"`
 		VoteCount int    `json:"vote_count"`
 		Username  string `json:"username"`
+		// The author drawn by the site's name widget (nameHTML); the hint
+		// inserts it as-is. The row already JOINed the role, so no lookup.
+		UsernameHTML template.HTML `json:"username_html"`
 	}
 	out := make([]slim, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, slim{
 			ID: r.ID, Label: r.Label, Tag: r.Tag, Status: r.Status,
 			VoteCount: r.VoteCount, Username: r.Username,
+			UsernameHTML: nameHTML(r.Username, r.UserRole),
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "matches": out})
@@ -644,14 +648,18 @@ func (h *Handlers) ProposalDetails(c *gin.Context) {
 		Username  string `json:"username"`
 		BodyHTML  string `json:"body_html"`
 		CreatedAt string `json:"created_at"`
+		// The author drawn by the site's name widget, sent ready beside the
+		// body for the same reason the body is: the thread is built in JS.
+		UsernameHTML template.HTML `json:"username_html"`
 	}
 	rcs := make([]renderedComment, 0, len(comments))
 	for _, cm := range comments {
 		rcs = append(rcs, renderedComment{
-			ID:        cm.ID,
-			Username:  cm.Username,
-			BodyHTML:  string(h.deps.RenderForumMarkdown(cm.Body)),
-			CreatedAt: cm.CreatedAt.Format("Jan 02, 15:04"),
+			ID:           cm.ID,
+			Username:     cm.Username,
+			BodyHTML:     string(h.deps.RenderForumMarkdown(cm.Body)),
+			CreatedAt:    cm.CreatedAt.Format("Jan 02, 15:04"),
+			UsernameHTML: nameHTML(cm.Username, ""),
 		})
 	}
 	// Cross-links to roadmap items + changelog entries that
@@ -939,7 +947,23 @@ func (h *Handlers) ListNodeComments(c *gin.Context) {
 		h.errs.HandlerError(c, "flow/list-comments", err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true, "comments": rows})
+	out := make([]flowCommentJSON, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, commentJSON(r))
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "comments": out})
+}
+
+// flowCommentJSON is a FlowComment as the canvas's script receives it: the
+// row's own fields, unchanged, plus the author already drawn by the site's
+// name widget (nameHTML), which the script inserts as-is.
+type flowCommentJSON struct {
+	*FlowComment
+	UsernameHTML template.HTML `json:"username_html"`
+}
+
+func commentJSON(c *FlowComment) flowCommentJSON {
+	return flowCommentJSON{FlowComment: c, UsernameHTML: nameHTML(c.Username, "")}
 }
 
 // AddNodeComment — POST /flow/node/:id/comment
@@ -984,7 +1008,7 @@ func (h *Handlers) AddNodeComment(c *gin.Context) {
 		h.errs.HandlerError(c, "flow/add-comment", err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true, "comment": cmt})
+	c.JSON(http.StatusOK, gin.H{"ok": true, "comment": commentJSON(cmt)})
 }
 
 // PromoteNode — POST /flow/node/:id/promote

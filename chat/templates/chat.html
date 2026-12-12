@@ -107,18 +107,29 @@
             } catch (e) { return ''; }
         }
 
+        // Every member name on this page is the site's username widget, drawn
+        // by the SERVER because a script cannot call it: users_html (beside
+        // users, index for index) and each message's author_html carry the
+        // chip with the member's role colour, any name effect they wear, and
+        // the link to their profile, the same as on every other page. The
+        // plain-text branches are for a name with no chip: a Discord or IRC
+        // identity with no account here. Nothing below colours a name.
         function updateOnline(data) {
-            var n = 0, users = [];
+            var n = 0, users = [], tags = [];
             if (typeof data === 'object') {
                 n = data.count || 0;
                 users = data.users || [];
+                tags = data.users_html || [];
             }
             onlineHeader.textContent = 'Online — ' + n;
             onlineList.innerHTML = '';
-            users.forEach(function(name) {
+            users.forEach(function(name, i) {
                 var div = document.createElement('div');
                 div.className = 'chat-user';
-                div.innerHTML = '<span class="chat-user-dot"></span><span class="chat-user-name">' + escapeHTML(name) + '</span>';
+                // Chip or plain name, it sits in the ellipsis box, so a name
+                // longer than the rail ends in "…" instead of at the border.
+                div.innerHTML = '<span class="chat-user-dot"></span>' +
+                    '<span class="chat-user-name">' + (tags[i] || escapeHTML(name)) + '</span>';
                 onlineList.appendChild(div);
             });
         }
@@ -141,19 +152,11 @@
                 ? '<span class="chat-source-badge">site</span>'
                 : '';
 
-            var authorStyle = '';
-            if (m.rank_color) {
-                authorStyle = ' style="color:' + escapeHTML(m.rank_color) + ';"';
-            } else if (m.role === 'admin') {
-                authorStyle = ' class="chat-author role-admin"';
-            } else if (m.role === 'mod') {
-                authorStyle = ' class="chat-author role-mod"';
-            } else if (m.role === 'contributor') {
-                authorStyle = ' class="chat-author role-contributor"';
-            }
-            var authorTag = m.rank_color
-                ? '<span class="chat-author"' + authorStyle + '>'
-                : '<span' + (authorStyle ? authorStyle.replace('class="', 'class="chat-author ') : ' class="chat-author"') + '>';
+            // The author: the member's chip when there is one (see updateOnline),
+            // otherwise the name as plain text. The rank and role badges after
+            // it are badges, not the name, and keep their own colours.
+            var author = '<span class="chat-author">' +
+                (m.author_html || escapeHTML(m.author || 'Unknown')) + '</span>';
 
             var badges = '';
             if (m.rank_name) {
@@ -168,7 +171,7 @@
                 avatarHTML +
                 '<div class="flex-1 min-w-0">' +
                     '<div class="chat-meta">' +
-                        authorTag + escapeHTML(m.author || 'Unknown') + '</span>' +
+                        author +
                         badges + ' ' + sourceBadge + ' ' +
                         '<span>' + formatTime(m.at) + '</span>' +
                     '</div>' +
@@ -244,7 +247,7 @@
                 .then(function(r) { return r.json(); })
                 .then(function(d) {
                     stream.innerHTML = '';
-                    if (d.online || d.users) updateOnline({count: d.online || 0, users: d.users || []});
+                    if (d.online || d.users) updateOnline({count: d.online || 0, users: d.users || [], users_html: d.users_html || []});
                     if (!d.messages || d.messages.length === 0) {
                         stream.innerHTML = '<div class="text-center py-4 text-muted fs-sm">No messages yet.</div>';
                         return;

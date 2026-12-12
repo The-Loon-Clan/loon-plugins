@@ -72,6 +72,8 @@
             <ol class="forum-thread-list">
                 {{range .Threads}}
                 <li>
+                    {{/* Every name in this row is the Plain widget: the row is
+                         one link, to the thread. */}}
                     <a href="/community/forums/thread/{{.ID}}" class="forum-thread-row">
                         <span class="forum-thread-state {{if .Pinned}}is-pinned{{else if .Locked}}is-locked{{else if eq .ThreadType "recruitment"}}is-recruitment{{else}}is-discussion{{end}}" aria-hidden="true">
                             {{if .Pinned}}
@@ -100,7 +102,7 @@
                                     {{if eq .ThreadType "recruitment"}}<span class="forum-thread-badge is-recruitment">Private replies</span>{{end}}
                                 </span>
                                 <small>
-                                    <span class="{{nameFX .Username}} role-name role-name-{{or .Role "user"}}">{{.Username}}</span>
+                                    {{userTagPlainRole .Username .Role}}
                                     <span aria-hidden="true"> &middot; </span>
                                     <span>{{relativeTime .CreatedAt}}</span>
                                 </small>
@@ -123,7 +125,7 @@
                             <span class="{{avatarFX $lpName}} forum-avatar-fallback forum-avatar-lg">{{initial $lpName}}</span>
                             {{end}}
                             <span>
-                                <strong class="{{nameFX $lpName}} role-name role-name-{{or $lpRole "user"}}">{{$lpName}}</strong>
+                                {{userTagPlainRole $lpName $lpRole}}
                                 <small>{{relativeTime .LastPostAt}}</small>
                             </span>
                             {{else}}
@@ -133,7 +135,7 @@
                             <span class="{{avatarFX .Username}} forum-avatar-fallback forum-avatar-lg">{{initial .Username}}</span>
                             {{end}}
                             <span>
-                                <strong class="{{nameFX .Username}} role-name role-name-{{or .Role "user"}}">{{.Username}}</strong>
+                                {{userTagPlainRole .Username .Role}}
                                 <small>{{relativeTime .LastPostAt}}</small>
                             </span>
                             {{end}}

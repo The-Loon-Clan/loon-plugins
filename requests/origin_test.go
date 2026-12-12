@@ -238,7 +238,8 @@ func TestNeedsSourcingRendersWhatMakesARequestFindable(t *testing.T) {
 		"S01",                               // season, and
 		"E1-23",                             // episode range — what makes it findable
 		"AniDB:4242",                        // the catalog link
-		"asked by hopeful",                  // who is waiting
+		"asked by <span class=\"user-tag ",  // who is waiting, drawn by the name widget
+		`href="/u/hopeful"`,                 // ...as a link to their profile
 		row.CreatedAt.Format("Jan 02 2006"), // since when
 		"shelved",                           // and that it is off the board
 		"only ever released on a private tracker", // the member's own note
@@ -404,6 +405,31 @@ func TestAutomatedTreatsUnknownOriginsAsAutomation(t *testing.T) {
 		r := &Request{Origin: tc.origin}
 		if got := r.Automated(); got != tc.want {
 			t.Errorf("Origin %q: Automated() = %v, want %v", tc.origin, got, tc.want)
+		}
+	}
+}
+
+// NamesAccount is what decides whether the requester is drawn as a member's
+// name. A bulk import is the one automated origin whose rows carry a member's
+// own name (the member who clicked); every other one carries its importer's
+// label, and an origin the host invents later is treated as a label too.
+func TestNamesAccountIsMembersAndBulkImports(t *testing.T) {
+	for _, tc := range []struct {
+		origin string
+		want   bool
+	}{
+		{"", true},
+		{"member", true},
+		{"bulk", true},
+		{"feed", false},
+		{"resurrector", false},
+		{"gapfill", false},
+		{"searchgap", false},
+		{"some-future-importer", false},
+	} {
+		r := &Request{Origin: tc.origin}
+		if got := r.NamesAccount(); got != tc.want {
+			t.Errorf("Origin %q: NamesAccount() = %v, want %v", tc.origin, got, tc.want)
 		}
 	}
 }

@@ -36,4 +36,7 @@ or (once practised) a custom ratio pair — **private** (themselves), **public**
   names, sizes and existence checks — absent, casts are priced size-1 and
   unnamed.
 - consumes `magic.csrf` — the host token every form embeds.
+- `pluginapi.UserTagFuncs` — each caster in the history is the site's one
+  username widget (role colour, any worn name effect, profile link); a caster
+  who no longer resolves shows as "member #N", in plain text.
 - `core.Points` for the spend; refund on a failed cast.

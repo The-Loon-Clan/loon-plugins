@@ -6,6 +6,10 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/the-loon-clan/loon/core"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
 )
 
 // The inbox and the admin message log, owned by the plugin that owns
@@ -26,6 +30,10 @@ var (
 
 var pageTmpl *template.Template
 
+// tagCore is the Core the name widget reads (pluginapi.UserTagFuncs). Set at
+// Provision; nil before that, when the widget still draws a correct chip.
+var tagCore *core.Core
+
 // parseTemplates binds the seams the markup calls and parses the fragments.
 // Done at Provision rather than package init because markdown and
 // relativeTime are Deps functions and Deps does not exist until then — and a
@@ -34,7 +42,11 @@ func parseTemplates() {
 	if deps == nil || deps.Markdown == nil || deps.RelativeTime == nil {
 		return
 	}
-	pageTmpl = template.Must(template.New("messages").Funcs(template.FuncMap{
+	// Member names are the site's one name widget (role colour, worn name
+	// effect, profile link); userTagPlain inside the inbox rows, which are
+	// links already.
+	names := pluginapi.UserTagFuncs(func() *core.Core { return tagCore })
+	pageTmpl = template.Must(template.New("messages").Funcs(names).Funcs(template.FuncMap{
 		"markdown": func(s string) template.HTML { return deps.Markdown(s) },
 		// preview is the sidebar's one-liner: the same pipeline as markdown,
 		// flattened to plain text (see previewBody) — the row is a summary,

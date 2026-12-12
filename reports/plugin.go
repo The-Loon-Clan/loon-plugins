@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
 	"github.com/the-loon-clan/loon/core"
 )
 
@@ -26,7 +27,16 @@ const pageSize = 50
 //go:embed templates/reports.html
 var pageFS embed.FS
 
-var pageTmpl = template.Must(template.ParseFS(pageFS, "templates/reports.html"))
+// The reporter's name is the site's one name widget (pluginapi.UserTagFuncs):
+// role colour, worn name effect and profile link, as on every other page.
+var pageTmpl = template.Must(template.New("reports").
+	Funcs(pluginapi.UserTagFuncs(func() *core.Core { return fxCore })).
+	ParseFS(pageFS, "templates/reports.html"))
+
+// fxCore is the Core, kept for the name widget. Package level because the
+// template is parsed at init, before Provision; the widget reads it at render,
+// so a nil before then still draws a correct, member-coloured chip.
+var fxCore *core.Core
 
 // Plugin serves the member-report triage queue.
 type Plugin struct{}
@@ -53,6 +63,7 @@ type vm struct {
 }
 
 func (p *Plugin) Provision(c *core.Core) error {
+	fxCore = c
 	if c.Process != "web" && c.Process != "all" {
 		return nil
 	}

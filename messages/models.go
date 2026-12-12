@@ -1,6 +1,9 @@
 package messages
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // The messaging domain's own row shapes.
 //
@@ -95,4 +98,18 @@ type Announcement struct {
 	ExpiresAt *time.Time `db:"expires_at"`
 	CreatedAt time.Time  `db:"created_at"`
 	ReadAt    *time.Time `db:"read_at"`
+}
+
+// systemSender is the from_name hosts stamp on an automated announcement. It
+// names the site rather than an account, so it is never drawn as a username —
+// and a member who registered the same name must not appear to have sent it.
+const systemSender = "System"
+
+// FromMember reports whether FromName is a member's username — the staff
+// account that sent it from the composer — rather than the system label. The
+// row stores a name and no account id, so this is the only way to tell; the
+// composer always stamps the sender's own username.
+func (a *Announcement) FromMember() bool {
+	n := strings.TrimSpace(a.FromName)
+	return n != "" && !strings.EqualFold(n, systemSender)
 }

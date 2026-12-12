@@ -7,6 +7,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
+	"github.com/the-loon-clan/loon/core"
 )
 
 // The board's two pages, embedded so a missing template is a build error in
@@ -21,7 +24,11 @@ var pageFS embed.FS
 var pageTmpl *template.Template
 
 func parseTemplates() error {
-	t, err := template.New("requests").Funcs(template.FuncMap{
+	// A member's name on these pages is the site's one name widget (userTag
+	// and the rest of pluginapi.UserTagFuncs): role colour, worn name effect
+	// and profile link, the same as every other page. The "requester-name"
+	// partial is where the board decides which rows carry a member at all.
+	t, err := template.New("requests").Funcs(pluginapi.UserTagFuncs(func() *core.Core { return fxCore })).Funcs(template.FuncMap{
 		// The host's sanitising markdown renderer, via the seam.
 		"markdown": func(s string) template.HTML { return deps.Markdown(s) },
 		// Pure helpers, reimplemented locally: a copy can only disagree

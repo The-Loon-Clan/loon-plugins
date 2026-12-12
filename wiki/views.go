@@ -8,6 +8,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/the-loon-clan/loon/core"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
 )
 
 // The wiki's six pages, owned by the plugin that owns the wiki.
@@ -22,13 +26,21 @@ import (
 //go:embed templates/*.html
 var pageFS embed.FS
 
+// tagCore is the Core the name widget reads (pluginapi.UserTagFuncs). Set at
+// Provision; nil before that, when the widget still draws a correct chip.
+var tagCore *core.Core
+
 // `add` is the only host helper this markup calls. Reimplemented rather than
 // crossed the seam: it is integer addition, and unlike Markdown — which
 // sanitises, and so stays a Deps function — there is no answer here to drift.
-var pageTmpl = template.Must(template.New("wiki").Funcs(template.FuncMap{
-	"add":         func(a, b int) int { return a + b },
-	"wikiExcerpt": wikiExcerpt,
-}).ParseFS(pageFS, "templates/*.html"))
+// The name widget (userTag and friends) is pluginapi's, so an author's name
+// looks the same here as on every other page.
+var pageTmpl = template.Must(template.New("wiki").
+	Funcs(pluginapi.UserTagFuncs(func() *core.Core { return tagCore })).
+	Funcs(template.FuncMap{
+		"add":         func(a, b int) int { return a + b },
+		"wikiExcerpt": wikiExcerpt,
+	}).ParseFS(pageFS, "templates/*.html"))
 
 // Excerpt-shaping patterns, compiled once. They ran per call in the host,
 // which is cheap enough on a page of twenty posts but pointless.

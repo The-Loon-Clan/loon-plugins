@@ -2,11 +2,13 @@ package applications
 
 import (
 	"context"
+	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -249,5 +251,40 @@ func TestSubmitSurvivesAStoreFailure(t *testing.T) {
 	loc, code := post(t, st, "203.0.113.9", map[string]string{"email": "a@b.co", "body": "x"})
 	if loc != "/p/apply?err=failed" || code != http.StatusSeeOther {
 		t.Errorf("got %d to %q, want a 303 to the generic failure", code, loc)
+	}
+}
+
+// The name an applicant asked for is not a member's name: no account exists
+// yet, and a profile link could land on a different member who already holds
+// that username. So the queue shows it as text, never as the site's username
+// widget, even when it matches a member exactly.
+func TestTheRequestedUsernameIsNeverDrawnAsAMember(t *testing.T) {
+	// Parsed exactly as Provision does.
+	tmpl, err := template.New("applications").ParseFS(tmplFS, "templates/*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	var sb strings.Builder
+	if err := tmpl.ExecuteTemplate(&sb, "applications_queue.html", map[string]any{
+		"CSRF":     "tok",
+		"Pending":  []Application{{ID: 1, Email: "a@b.co", Username: "Alice", Body: "hello", Status: StatusPending, CreatedAt: now}},
+		"Accepted": []Application{{ID: 2, Email: "c@d.co", Username: "Bob", Status: StatusAccepted, DecidedAt: &now}},
+		"Rejected": []Application(nil),
+		"Counts":   Counts{Pending: 1, Accepted: 1},
+		"CanIssue": true,
+	}); err != nil {
+		t.Fatalf("applications_queue.html: %v", err)
+	}
+	out := sb.String()
+	for _, want := range []string{"wants Alice", "wanted Bob"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the queue lost %q", want)
+		}
+	}
+	for _, bad := range []string{`href="/u/`, "user-tag"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("a requested username was drawn as a member (%q):\n%s", bad, out)
+		}
 	}
 }

@@ -17,20 +17,19 @@ import (
 
 // commentVM is one comment as the page shows it.
 type commentVM struct {
-	ID     int64
-	Author string
-	// AuthorFX is the name-effect class for this author, or "".
-	//
-	// Resolved HERE rather than left to the host, because this widget draws its
-	// own author markup instead of calling the host's user-tag — so an effect
-	// that reaches every listing on the site would stop dead at the comment
-	// thread, which is the one place a name is attached to something the person
-	// actually said.
-	AuthorFX string
-	Body     string
-	When     time.Time
-	Edited   bool
-	Deleted  bool
+	ID int64
+	// Author is the author's username, or the placeholder when it could not be
+	// resolved. Named says which: a username is drawn by the site's one
+	// username widget (role colour, any worn name effect, profile link — the
+	// userTag template func), the placeholder as plain text. It used to be a
+	// bare name with the effect class resolved here and no role colour or link,
+	// so a member looked different under a comment than everywhere else.
+	Author  string
+	Named   bool
+	Body    string
+	When    time.Time
+	Edited  bool
+	Deleted bool
 	// Mine and CanDelete drive the controls. Separate because they are
 	// different permissions: an author may edit their own words, a moderator
 	// may only remove them — nobody edits somebody else's comment, which would
@@ -115,10 +114,10 @@ func (p *Plugin) widget(c *gin.Context) (template.HTML, error) {
 			ID: r.ID, When: r.CreatedAt, Edited: r.Edited(), Deleted: r.Deleted(),
 			Author: names[r.UserID],
 		}
-		if vm.Author == "" {
+		vm.Named = vm.Author != ""
+		if !vm.Named {
 			vm.Author = "a member"
 		}
-		vm.AuthorFX = pluginapi.NameClass(p.core, vm.Author)
 		vm.Thanks, vm.Thanked = thanks[r.ID], mine[r.ID]
 		switch {
 		case !r.Deleted():
@@ -242,6 +241,19 @@ func (p *Plugin) render(name string, data any) (template.HTML, error) {
 		return "", err
 	}
 	return template.HTML(buf.String()), nil
+}
+
+// parseTemplates builds the widget's template set: this plugin's own funcs
+// plus the site's username widget (pluginapi.UserTagFuncs), which draws every
+// member name the way the rest of the site does. getCore is read on every
+// call, so a render before Provision, or a test with no Core, still gets a
+// correct chip from pluginapi's fallback.
+func parseTemplates(getCore func() *core.Core) (*template.Template, error) {
+	funcs := tmplFuncs()
+	for name, fn := range pluginapi.UserTagFuncs(getCore) {
+		funcs[name] = fn
+	}
+	return template.New("comments").Funcs(funcs).ParseFS(tmplFS, "templates/*.html")
 }
 
 func tmplFuncs() template.FuncMap {

@@ -69,5 +69,6 @@ func emit(ctx context.Context, name string, userID int, subject string, data any
 	})
 }
 
-// busCore is set at Provision. Nil in tests, which then emit nothing.
+// busCore is set at Provision. Nil in tests, which then emit nothing. The name
+// widget in views.go reads it too.
 var busCore *core.Core

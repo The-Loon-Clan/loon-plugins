@@ -24,11 +24,15 @@ import (
 type InboxItem struct {
 	Kind        string    // "dm" | "announcement"
 	ID          int64     // thread_id (dm) or message_id (announcement)
-	DisplayName string    // counterparty username (dm) or "System" (announcement)
+	DisplayName string    // counterparty username (dm) or the sender (announcement: "System" or a staff username)
 	AvatarPath  string    // counterparty avatar (dm); empty for system
 	Subtitle    string    // last DM preview (dm) or message title (announcement)
 	UpdatedAt   time.Time // last activity for sort
 	UnreadCount int       // DM unread count; for announcement 0 (read) or 1 (unread)
+	// Member is true when DisplayName is a member's username — a DM
+	// counterparty, or the staff account that sent an announcement — and is
+	// drawn by the site's name widget. False for the system label.
+	Member bool
 }
 
 // Inbox renders the unified two-pane inbox at /inbox. Left pane is
@@ -83,6 +87,7 @@ func (h *Handlers) Inbox(c *gin.Context) {
 			Subtitle:    t.LastMessageBody,
 			UpdatedAt:   t.LastMessageAt,
 			UnreadCount: t.UnreadCount,
+			Member:      true,
 		})
 	}
 	for _, m := range msgs {
@@ -97,6 +102,7 @@ func (h *Handlers) Inbox(c *gin.Context) {
 			Subtitle:    m.Title,
 			UpdatedAt:   m.CreatedAt,
 			UnreadCount: unread,
+			Member:      m.FromMember(),
 		})
 	}
 	sort.Slice(items, func(i, j int) bool {

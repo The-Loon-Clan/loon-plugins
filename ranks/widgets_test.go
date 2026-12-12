@@ -233,6 +233,29 @@ func TestGroupRosterSelection(t *testing.T) {
 	}
 }
 
+// Each roster name is the site's name widget, drawn with the role the roster
+// join carries (no lookup per member — a roster can be hundreds of names), and
+// path-escaped where the old bare link only HTML-escaped its href.
+func TestGroupRosterNamesAreTheWidget(t *testing.T) {
+	p, st := widgetPlugin(t)
+	staff := seedGroup(t, st, &Group{Name: "Sysop", Slug: "sysop", Kind: "assigned", Visible: true})
+	seedRoster(t, st, staff, map[int]string{1: "alice", 2: "b?b"})
+	st.SetRole(1, "mod")
+	got, err := p.renderGroupRoster(testGinContext(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(got)
+	for _, want := range []string{
+		`<li><span class="user-tag user-tag--mod"><a class="user-tag__link" href="/u/alice" title="Moderator">alice</a></span></li>`,
+		`<li><span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/b%3Fb" title="Member">b?b</a></span></li>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("roster missing %q in:\n%s", want, page)
+		}
+	}
+}
+
 // The roster lists an earned (uploader) rank's members only if they opted in
 // to showing it (pluginapi.EarnedRankConsent); other kinds are unaffected.
 func TestGroupRosterHonoursEarnedConsent(t *testing.T) {

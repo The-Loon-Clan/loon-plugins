@@ -37,7 +37,12 @@
             <img class="shots__img" src="{{.URL}}" alt="Screenshot posted by {{.Author}}" loading="lazy" decoding="async">
         </a>
         <div class="shots__meta">
-            <span class="small text-muted">{{.Author}}</span>
+            {{/* Who posted it: the site's one username widget for a member,
+                 the same chip as on every other page. Inside the muted span,
+                 not on it, because .text-muted is !important and would
+                 override the chip's colour on the same element. The alt text
+                 above is an attribute and stays plain. */}}
+            <span class="small text-muted">{{if .Named}}{{userTag .Author}}{{else}}{{.Author}}{{end}}</span>
             {{if .CanRemove}}
             <form method="post" action="/p/mediainfo/unshot">
                 <input type="hidden" name="_csrf" value="{{$csrf}}">
@@ -58,7 +63,10 @@
 {{range .Reports}}
 <article class="mi{{if .Deleted}} mi--removed{{end}}">
     <header class="mi__head">
-        <strong class="mi__author">{{.Author}}</strong>
+        {{/* The contributor, drawn by the site's username widget; the
+             placeholder for an unresolved name is not a member's and stays
+             plain. */}}
+        {{if .Named}}<span class="mi__author">{{userTag .Author}}</span>{{else}}<strong class="mi__author">{{.Author}}</strong>{{end}}
         <span class="mi__when" title="{{.When.Format "2 Jan 2006 15:04"}}">{{ago .When}}</span>
         {{if .Edited}}<span class="mi__edited">edited</span>{{end}}
         {{if .Summary}}<span class="mi__summary">{{.Summary}}</span>{{end}}

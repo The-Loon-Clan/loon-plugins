@@ -54,7 +54,9 @@ Routes keep their historical top-level paths (not the `/plugin/wiki/*` default) 
 
 - **Host hooks SET** (`web/handlers/plugin_hooks.go`) — (none). No hook references wiki.
 - **Extensions PUBLISHED** (`Core.Register`) — (none).
-- **Extensions CONSUMED** (`Core.Lookup`) — (none).
+- **Extensions CONSUMED** (`Core.Lookup`) — `usertag.render.with` /
+  `usertag.render`, through `pluginapi.UserTagFuncs`, for the author names.
+  Absent, pluginapi draws the same chip itself.
 
 ## Lifecycle
 

@@ -172,6 +172,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 	// Parsed here, not at package init: the FuncMap binds deps.RelativeTime.
 	// A parse failure fails boot rather than the first page view. Skipped on
 	// the legacy contract, where the host renders its own copies by name.
+	tagCore = c
 	if deps.RenderPage != nil {
 		if err := parseTemplates(); err != nil {
 			return err

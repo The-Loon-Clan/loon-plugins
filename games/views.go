@@ -64,8 +64,12 @@ type potVM struct {
 	RewardMin      int64
 	RewardSlug     string
 	LastWinnerName string
-	LastWinnings   int64
-	Msg, Err       string
+	// LastWinnerNamed is true when LastWinnerName is a member's username,
+	// drawn by the site's username widget; false for the "member #N"
+	// placeholder, which stays plain.
+	LastWinnerNamed bool
+	LastWinnings    int64
+	Msg, Err        string
 	// Values for the message, passed as their own parameters so the TEMPLATE
 	// composes the sentence. Pts is what you just gave; Who and Won are the
 	// winner and their winnings, set only when your points filled the pot.
@@ -118,7 +122,7 @@ func (p *Plugin) renderPot(gc *gin.Context) (template.HTML, error) {
 	}
 	if last, ok, _ := p.st.LastClosed(ctx); ok && last.WinnerUserID.Valid {
 		vm.LastWinnings = last.WinnerPoints
-		vm.LastWinnerName = p.username(gc, last.WinnerUserID.Int64)
+		vm.LastWinnerName, vm.LastWinnerNamed = p.member(gc, last.WinnerUserID.Int64)
 	}
 	var buf bytes.Buffer
 	if err := p.tmpl.ExecuteTemplate(&buf, "pot.html", vm); err != nil {
@@ -127,13 +131,20 @@ func (p *Plugin) renderPot(gc *gin.Context) (template.HTML, error) {
 	return template.HTML(buf.String()), nil
 }
 
-func (p *Plugin) username(gc *gin.Context, id int64) string {
+// member resolves an account's username. When there is none, ok is false and
+// name is the "member #N" placeholder.
+func (p *Plugin) member(gc *gin.Context, id int64) (name string, ok bool) {
 	if p.core != nil && p.core.Users != nil {
 		if u, err := p.core.Users.GetByID(gc.Request.Context(), id); err == nil && u != nil {
-			return u.Username
+			return u.Username, true
 		}
 	}
-	return fmt.Sprintf("member #%d", id)
+	return fmt.Sprintf("member #%d", id), false
+}
+
+func (p *Plugin) username(gc *gin.Context, id int64) string {
+	name, _ := p.member(gc, id)
+	return name
 }
 
 func (p *Plugin) actionDonate(gc *gin.Context) (template.HTML, error) {

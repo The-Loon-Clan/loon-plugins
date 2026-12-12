@@ -52,6 +52,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 		return fmt.Errorf("agent: SetDeps was not called with a full Deps before core.Boot")
 	}
 	p.core = c
+	tagCore = c
 	if err := c.RegisterView(core.View{
 		Slug:   "agent-fleet",
 		Title:  "Agent Fleet",

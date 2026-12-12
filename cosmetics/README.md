@@ -47,9 +47,13 @@ Two flags travel with every entry, and both exist because of a way this could
 have gone wrong quietly:
 
 - **`Tinted`** — the effect brings its own colour and REPLACES whatever was
-  there. A rank can tint a username (`pluginapi.Badge.TitleColor`), and an
-  effect that always painted itself gold would silently delete an earned staff
-  colour. The untinted ones work in `currentColor` and compose.
+  there. The untinted ones work in `currentColor` and compose. On a username
+  "whatever was there" is the name widget's call (`pluginapi/usertag.go`):
+  wearing any effect switches the name from its role colour to the member
+  colour, so an untinted effect draws in that. On a title it is the title's
+  own colour, which an untinted effect keeps. Every name preview on this
+  plugin's page is that widget, with the member's role, so it shows exactly
+  this.
 - **`Animated`** — it moves, and therefore does nothing under
   `prefers-reduced-motion`. Unsaid, a still preview on such a machine reads as a
   broken purchase.

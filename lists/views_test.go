@@ -110,6 +110,30 @@ func TestCommunityWatchlistsFragment(t *testing.T) {
 	}
 }
 
+// Every list owner is the site's name widget — role colour, worn name effect,
+// profile link — where the pages used to draw a bare /u/ link coloured
+// --bs-info, the same for every member.
+func TestListOwnersAreTheNameWidget(t *testing.T) {
+	chip := `<span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/kirisame" title="Member">kirisame</a></span>`
+	l := sampleList(7, "mylist")
+	pages := map[string]string{
+		"community_watchlists.html": renderOK(t, "community_watchlists.html", watchlistsVM{Lists: []List{sampleList(1, "alpha")}}),
+		"list_detail.html":          renderOK(t, "list_detail.html", listDetailVM{List: &l}),
+		"release_lists.html": renderOK(t, "release_lists.html", releaseListsVM{
+			Nzb: &NzbRef{ID: 42, Title: "x"}, Lists: []List{sampleList(1, "alpha")}}),
+		"user_lists.html": renderOK(t, "user_lists.html", userListsVM{Followed: []List{sampleList(3, "gamma")}}),
+	}
+	for name, out := range pages {
+		if !strings.Contains(out, chip) {
+			t.Errorf("%s does not draw the owner as the name widget:\n%s", name, out)
+		}
+		// The old bare link would be a second, unstyled copy of the name.
+		if strings.Contains(out, `<a href="/u/kirisame"`) {
+			t.Errorf("%s still draws its own profile link", name)
+		}
+	}
+}
+
 // An empty result must still render the whole page — the empty state is the
 // case an operator sees on a fresh install, and a range over nothing is where
 // a missing {{else}} shows up.

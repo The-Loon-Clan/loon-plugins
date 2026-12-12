@@ -59,9 +59,12 @@ func (p *Plugin) registerViews(c *core.Core) error {
 type historyRow struct {
 	Magic
 	CasterName string
-	Status     string // Active / Expired / Terminated
-	ShortHash  string
-	Name       string // torrent name when the tracker answers
+	// CasterNamed is true when CasterName is the caster's username, drawn by
+	// the site's username widget; false for the "member #N" placeholder.
+	CasterNamed bool
+	Status      string // Active / Expired / Terminated
+	ShortHash   string
+	Name        string // torrent name when the tracker answers
 }
 
 func (p *Plugin) renderMagic(gc *gin.Context) (template.HTML, error) {
@@ -101,7 +104,8 @@ func (p *Plugin) renderMagic(gc *gin.Context) (template.HTML, error) {
 	}
 	var hist []historyRow
 	for _, m := range rows {
-		r := historyRow{Magic: m, ShortHash: m.InfoHash[:12], CasterName: p.username(gc, m.CasterID)}
+		r := historyRow{Magic: m, ShortHash: m.InfoHash[:12]}
+		r.CasterName, r.CasterNamed = p.member(gc, m.CasterID)
 		switch {
 		case m.TerminatedAt.Valid:
 			r.Status = "Terminated"
@@ -140,13 +144,15 @@ func (p *Plugin) renderMagic(gc *gin.Context) (template.HTML, error) {
 	return template.HTML(buf.String()), nil
 }
 
-func (p *Plugin) username(gc *gin.Context, id int64) string {
+// member resolves an account's username. When there is none, ok is false and
+// name is the "member #N" placeholder.
+func (p *Plugin) member(gc *gin.Context, id int64) (name string, ok bool) {
 	if p.core != nil && p.core.Users != nil {
 		if u, err := p.core.Users.GetByID(gc.Request.Context(), id); err == nil && u != nil {
-			return u.Username
+			return u.Username, true
 		}
 	}
-	return fmt.Sprintf("member #%d", id)
+	return fmt.Sprintf("member #%d", id), false
 }
 
 func (p *Plugin) actionCast(gc *gin.Context) (template.HTML, error) {

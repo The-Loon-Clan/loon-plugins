@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/the-loon-clan/loon-plugins/pluginapi"
+	"github.com/the-loon-clan/loon/core"
 )
 
 // The bands must survive the round trip through the form. A store select
@@ -113,7 +114,7 @@ func TestCharityItemGrantRefusesWithoutFigures(t *testing.T) {
 // makes, so a message a test asserts on is the one a member reads.
 func testTemplates(t *testing.T) *template.Template {
 	t.Helper()
-	tmpl, err := template.ParseFS(tmplFS, "templates/*.html")
+	tmpl, err := parseTemplates(func() *core.Core { return nil })
 	if err != nil {
 		t.Fatalf("templates: %v", err)
 	}

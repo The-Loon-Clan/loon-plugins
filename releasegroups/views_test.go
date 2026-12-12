@@ -138,6 +138,10 @@ func TestPagesRender(t *testing.T) {
 			t.Errorf("detail missing %q", want)
 		}
 	}
+	// The owner list and the news byline are pluginapi's name widget.
+	if n := strings.Count(out, `<span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/owner1" title="Member">owner1</a></span>`); n != 2 {
+		t.Errorf("owner1 drawn as the name widget %d times, want 2 (owners, news byline)", n)
+	}
 
 	out = testRender(t, "release_group_archive.html", archiveData())
 	if !strings.Contains(out, "Great Show") {

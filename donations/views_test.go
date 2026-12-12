@@ -258,6 +258,10 @@ func TestPagesRender(t *testing.T) {
 		"rain-friend",        // donation log row
 		"tester",             // resolved donor username
 		"Test BTCPay connection",
+		// The donor's account is the site's name widget; the label they chose
+		// is not a username and stays text.
+		`<span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/tester" title="Member">tester</a></span>`,
+		`<span class="text-muted">rain-friend</span>`,
 	} {
 		if !strings.Contains(out, marker) {
 			t.Errorf("admin_donate missing %q", marker)

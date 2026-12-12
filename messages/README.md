@@ -102,8 +102,11 @@ plugin could not change its own pages and the site could not delete them.
 
 - Host hooks SET: (none).
 - Extensions PUBLISHED: (none).
-- Extensions CONSUMED: (none). The `dm.initiate` entitlement is read through
-  `core.Entitlements`, not through the plugin that grants it — the messaging
+- Extensions CONSUMED: `usertag.render.with` / `usertag.render`, through
+  `pluginapi.UserTagFuncs`, for member names (the no-link form inside the
+  inbox rows; an announcement's `System` sender label stays text). Absent,
+  pluginapi draws the same chip itself. The `dm.initiate` entitlement is
+  read through `core.Entitlements`, not through the plugin that grants it — the messaging
   surface should not have to know that paid ranks exist, only whether this
   person is allowed.
 

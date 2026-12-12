@@ -1,14 +1,17 @@
 package communities
 
 import (
+	"fmt"
 	"html/template"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
 	"github.com/the-loon-clan/loon/core"
 )
 
@@ -394,6 +397,185 @@ func TestFlashRendersItsNumbers(t *testing.T) {
 		for _, want := range tc.want {
 			if !strings.Contains(buf.String(), want) {
 				t.Errorf("flash %q is missing %q:\n%s", tc.code, want, buf.String())
+			}
+		}
+	}
+}
+
+// ── member names: the one username widget ──
+
+// recordNames installs a host that draws names and records what each call
+// asked for — "name|role|link" or "name|role|plain" — so a test can pin, per
+// site, that the name went through the widget, carried the role its row
+// already holds, and took the right link form. The host's markup is the real
+// chip wearing an effect, so a test can also see it land on the page.
+func recordNames(t *testing.T) *[]string {
+	t.Helper()
+	var calls []string
+	c := &core.Core{}
+	if err := c.Register(pluginapi.UserTagWithName, pluginapi.UserTagWith(func(o pluginapi.UserTagOptions) template.HTML {
+		form := "link"
+		if o.Plain {
+			form = "plain"
+		}
+		if o.Size != "" {
+			form += "-" + o.Size
+		}
+		calls = append(calls, fmt.Sprintf("%s|%s|%s", o.Name, o.Role, form))
+		return pluginapi.BuildUserTag(o, o.Role, "fx-aura")
+	})); err != nil {
+		t.Fatal(err)
+	}
+	fxCore = c
+	t.Cleanup(func() { fxCore = nil })
+	return &calls
+}
+
+// assertNoNestedLinks fails on an <a> opened inside another. The browser
+// closes the outer link early, so the card or row splits into stray boxes and
+// half of it stops being clickable.
+func assertNoNestedLinks(t *testing.T, page, out string) {
+	t.Helper()
+	depth := 0
+	for i := 0; i < len(out); i++ {
+		switch {
+		case strings.HasPrefix(out[i:], "<a ") || strings.HasPrefix(out[i:], "<a>"):
+			if depth++; depth > 1 {
+				end := min(i+160, len(out))
+				t.Errorf("%s opens a link inside a link: %s", page, out[i:end])
+				return
+			}
+		case strings.HasPrefix(out[i:], "</a>"):
+			depth--
+		}
+	}
+}
+
+// Fixtures whose rows carry the roles the queries JOIN, distinct per site, so
+// a template that passed the wrong row's role (or none) shows up.
+func namedThreadVM() *communityThreadVM {
+	th := sampleThread(1)
+	th.UserRole = "admin"
+	post := samplePost(10)
+	post.UserRole = "mod"
+	return &communityThreadVM{
+		Community: sampleCommunity(), Thread: th, BodyHTML: "body",
+		Posts: []threadPostVM{post},
+		Mods:  []*CommunityMod{{UserID: 8, Username: "mod-one", Role: "contributor"}},
+		Role:  CommunityViewerRole{IsMod: true},
+	}
+}
+
+func namedViewVM() *communityViewVM {
+	th := sampleThread(1)
+	th.UserRole = "admin"
+	return &communityViewVM{
+		Community: sampleCommunity(), Threads: []*CommunityThread{th},
+		Mods: []*CommunityMod{{UserID: 8, Username: "mod-one", Role: "contributor"}},
+	}
+}
+
+// Every member name on these pages is drawn by the host's widget, and none is
+// drawn by hand. The role a row already JOINed is passed (no lookup per row);
+// the owner, whose role the community query does not carry, is looked up. A
+// name inside the Moderators cards — each card already the link — is the
+// Plain form.
+func TestEveryNameIsTheUsernameWidget(t *testing.T) {
+	calls := recordNames(t)
+	for _, tc := range []struct {
+		page string
+		vm   pageVM
+		want []string
+	}{
+		{"community_thread_c.html", namedThreadVM(), []string{
+			"tester|admin|link",         // "Posted by"
+			"replier|mod|link",          // the reply's head
+			"owner-one||plain",          // Moderators: owner (role looked up)
+			"mod-one|contributor|plain", // Moderators: a mod
+		}},
+		{"community_view.html", namedViewVM(), []string{
+			"tester|admin|link", // the thread row's byline
+			"owner-one||plain",
+			"mod-one|contributor|plain",
+		}},
+		{"community_join_requests.html", &communityJoinRequestsVM{
+			Community: sampleCommunity(), Requests: []*CommunityJoinRequest{sampleRequest()},
+		}, []string{"applicant|user|link"}},
+	} {
+		*calls = nil
+		out := testRender(t, tc.page, tc.vm)
+		if got, want := strings.Join(*calls, "  "), strings.Join(tc.want, "  "); got != want {
+			t.Errorf("%s drew names\n  %s\nwant\n  %s", tc.page, got, want)
+		}
+		// What the host drew is what the page carries — effect class included.
+		if !strings.Contains(out, `<a class="user-tag__link fx-aura" href="/u/`) {
+			t.Errorf("%s lost the host's linked chip:\n%s", tc.page, out)
+		}
+		assertNoNestedLinks(t, tc.page, out)
+	}
+}
+
+// With no host renderer (a host that wires nothing, or a render before
+// Provision) every name is still the widget's markup: the row's role on the
+// wrapper, a plain span inside the Moderators cards, a link everywhere else.
+func TestNamesStillDrawWithNoHostRenderer(t *testing.T) {
+	fxCore = nil
+	thread := testRender(t, "community_thread_c.html", namedThreadVM())
+	view := testRender(t, "community_view.html", namedViewVM())
+	for _, tc := range []struct{ page, out, want string }{
+		{"thread", thread, `<span class="user-tag user-tag--admin"><a class="user-tag__link" href="/u/tester"`},
+		{"thread", thread, `<span class="user-tag user-tag--mod"><a class="user-tag__link" href="/u/replier"`},
+		{"thread", thread, `<span class="user-tag user-tag--member"><span class="user-tag__link" title="Member">owner-one</span></span>`},
+		{"thread", thread, `<span class="user-tag user-tag--contributor"><span class="user-tag__link" title="Contributor">mod-one</span></span>`},
+		{"view", view, `<span class="user-tag user-tag--admin"><a class="user-tag__link" href="/u/tester"`},
+		{"view", view, `<span class="user-tag user-tag--contributor"><span class="user-tag__link" title="Contributor">mod-one</span></span>`},
+	} {
+		if !strings.Contains(tc.out, tc.want) {
+			t.Errorf("%s page lacks %s", tc.page, tc.want)
+		}
+	}
+	assertNoNestedLinks(t, "community_thread_c.html", thread)
+	assertNoNestedLinks(t, "community_view.html", view)
+}
+
+// The widget's colour contract (role ink; a worn effect replacing it; a tinted
+// effect bringing its own) lives in the HOST stylesheet, and a rule here that
+// out-ranks it repaints every name it contains: the thread-row byline once
+// drew every author grey, then link-blue on hover, whatever their role or
+// effect. So no rule may set a name's ink, weight or decoration on a bare link
+// that does not exclude .user-tag__link, or style the widget's own classes.
+func TestStylesheetLeavesNamesToTheWidget(t *testing.T) {
+	css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(communitiesCSS, "")
+	rules := regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`).FindAllStringSubmatch(css, -1)
+	if len(rules) < 50 {
+		t.Fatalf("read only %d rules; the scan is not reading the sheet", len(rules))
+	}
+	bareLink := regexp.MustCompile(`^a(:[a-z-]+(\([^)]*\))?)*$`)
+	nameProps := map[string]bool{"color": true, "font-weight": true, "text-decoration": true,
+		"text-shadow": true, "-webkit-text-fill-color": true}
+	const exclusion = ":not(.user-tag__link)"
+	for _, r := range rules {
+		var props []string
+		for _, decl := range strings.Split(r[2], ";") {
+			if p, _, ok := strings.Cut(decl, ":"); ok && nameProps[strings.ToLower(strings.TrimSpace(p))] {
+				props = append(props, strings.TrimSpace(p))
+			}
+		}
+		if len(props) == 0 {
+			continue
+		}
+		for _, sel := range strings.Split(r[1], ",") {
+			sel = strings.TrimSpace(sel)
+			rest := strings.ReplaceAll(sel, exclusion, "")
+			parts := strings.Fields(strings.NewReplacer(">", " ", "+", " ", "~", " ").Replace(rest))
+			if len(parts) == 0 {
+				continue
+			}
+			switch subject := parts[len(parts)-1]; {
+			case strings.Contains(rest, "user-tag") || strings.Contains(rest, ".fx-"):
+				t.Errorf("%q sets %s on the username widget itself; its look is the host's", sel, strings.Join(props, ", "))
+			case bareLink.MatchString(subject) && !strings.Contains(sel, exclusion):
+				t.Errorf("%q sets %s on every link inside it, names included; exclude .user-tag__link", sel, strings.Join(props, ", "))
 			}
 		}
 	}

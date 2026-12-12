@@ -5,6 +5,10 @@
      that number as its own parameter -- never a sentence assembled in Go,
      because word order differs by language. The refusals interpolate straight
      from the view model, which already carries every figure they quote. */}}
+{{/* .Who is read back from the redirect's query string, so anyone can put any
+     name in it with a crafted link. It stays plain text: drawn as the site's
+     username chip, a forged sentence would wear a real member's colours. The
+     winner line at the bottom is resolved from the stored winner's id. */}}
 {{if .Msg}}<div class="notice notice--success"><span>
     {{if eq .Msg "filled"}}Your {{.Pts}} points FILLED the pot &mdash; {{.Who}} takes {{.Won}} points, and a new pot is open!
     {{else if eq .Msg "donated"}}{{.Pts}} points in the pot &mdash; good luck!
@@ -40,7 +44,9 @@
 </form>
 
 {{if .LastWinnerName}}
+{{/* The winner is the site's username widget, the chip they have on every
+     other page; the "member #N" placeholder names no account and stays plain. */}}
 <p class="text-muted small mt-3 m-0">
-    The last pot paid <strong>{{.LastWinnings}}</strong> points to <strong>{{.LastWinnerName}}</strong>.
+    The last pot paid <strong>{{.LastWinnings}}</strong> points to {{if .LastWinnerNamed}}{{userTag .LastWinnerName}}{{else}}<strong>{{.LastWinnerName}}</strong>{{end}}.
 </p>
 {{end}}

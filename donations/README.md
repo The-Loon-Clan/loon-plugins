@@ -97,7 +97,10 @@ reached via `Core.Storage.DB()`:
 - **Host hooks SET**: (none) — the plugin owns its own pages and feeds no host-owned card.
 - **Extensions PUBLISHED** (`Core.Register`): (none) — it is a leaf; no other plugin reads its
   tables or services.
-- **Extensions CONSUMED** (`Core.Lookup`): (none).
+- **Extensions CONSUMED** (`Core.Lookup`): `usertag.render.with` /
+  `usertag.render`, through `pluginapi.UserTagFuncs`, for the donor's account
+  name on the admin log (the donor's chosen label stays text). Absent,
+  pluginapi draws the same chip itself.
 
 ## Lifecycle
 

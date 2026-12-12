@@ -112,10 +112,12 @@ const chatCSS = `/* from chat.html */
             margin-top: 2px;
         }
         .chat-meta { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.1rem; }
+        /* The author's slot. A member's name inside it is the site's username
+           chip, which brings its own colour (the host stylesheet's .user-tag
+           rules); this colour is only for a Discord or IRC name with no
+           account here. No role colours in this sheet: names are not ours to
+           paint. */
         .chat-author { font-weight: 600; color: var(--text); margin-right: 0.4rem; }
-        .chat-author.role-admin { color: #ff9595; }
-        .chat-author.role-mod { color: #fbbf24; }
-        .chat-author.role-contributor { color: #38bdf8; }
         .chat-body { font-size: 0.9rem; line-height: 1.35; word-wrap: break-word; white-space: pre-wrap; }
         .chat-source-badge {
             display: inline-block; font-size: 0.6rem; padding: 0 0.25rem;
@@ -163,7 +165,22 @@ const chatCSS = `/* from chat.html */
             width: 8px; height: 8px; border-radius: 50%;
             background: #4ade80; flex-shrink: 0;
         }
-        .chat-user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* Every name in the rail, chip or plain: a long one ends in "…".
+           Two adjustments make the chip fit an ellipsis box:
+             - it is laid out inline here, because an ellipsis does not shorten
+               an atomic inline (the chip is inline-flex) — it hides it whole;
+             - the padding, pulled back by an equal negative margin, widens the
+               box overflow:hidden clips to, so a worn effect's halo and motes
+               (up to ~0.7em outside the letters) are not cut off. The row's
+               own padding (0.75rem) has room for the reach. */
+        .chat-user-name {
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            min-width: 0;
+            padding: 0.7em;
+            margin: -0.7em;
+        }
+        .chat-user-name .user-tag,
+        .chat-user-name .user-tag__link { display: inline; }
 
         /* ── Mobile: hide sidebars ── */
         @media (max-width: 900px) {

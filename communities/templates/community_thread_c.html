@@ -21,7 +21,7 @@
                         {{.Thread.Title}}
                     </h1>
                     <div class="ct-meta">
-                        <span>Posted by {{userTag .Thread.Username}}</span>
+                        <span>Posted by {{userTagRole .Thread.Username .Thread.UserRole}}</span>
                         <span>{{.Thread.CreatedAt.Format "Jan 2 2006 15:04"}}</span>
                         <span>{{.Thread.ReplyCount}} repl{{if eq .Thread.ReplyCount 1}}y{{else}}ies{{end}}</span>
                     </div>
@@ -57,7 +57,7 @@
                         <span class="ct-avatar">
                             {{if .AvatarPath}}<img src="{{.AvatarPath}}" alt="">{{else}}{{initial .Username}}{{end}}
                         </span>
-                        {{userTag .Username}}
+                        {{userTagRole .Username .UserRole}}
                         <span>· {{.CreatedAt.Format "Jan 2 15:04"}}</span>
                         {{if .EditedAt}}<span>· edited</span>{{end}}
                         {{if $.Role.CanModerate}}
@@ -136,16 +136,19 @@
 
                 <div class="c-side-card">
                     <h2>Moderators</h2>
+                    {{/* Each card is already the link, so the name is the
+                         widget's Plain form: an <a> inside an <a> splits the
+                         DOM. Owner/Mod is the community role, not the name. */}}
                     <div class="c-mod-list">
                         <a class="c-mod" href="/u/{{.Community.OwnerUsername}}">
                             <span class="m-avatar">{{if .Community.OwnerAvatarPath}}<img src="{{.Community.OwnerAvatarPath}}" alt="">{{else}}{{initial .Community.OwnerUsername}}{{end}}</span>
-                            <span>{{.Community.OwnerUsername}}</span>
+                            {{userTagPlain .Community.OwnerUsername}}
                             <span class="m-role ms-auto">Owner</span>
                         </a>
                         {{range .Mods}}
                         <a class="c-mod" href="/u/{{.Username}}">
                             <span class="m-avatar">{{if .AvatarPath}}<img src="{{.AvatarPath}}" alt="">{{else}}{{initial .Username}}{{end}}</span>
-                            <span>{{.Username}}</span>
+                            {{userTagPlainRole .Username .Role}}
                             <span class="m-role ms-auto">Mod</span>
                         </a>
                         {{end}}

@@ -109,13 +109,10 @@ func (h *Handlers) TicketDetail(c *gin.Context) {
 	}
 	replies, _ := h.store.GetTicketReplies(ctx, id)
 
-	// Look up role colors for the ticket owner and current user.
-	ownerRole := h.roleData(ctx, defaultRoleName)
-	if h.deps.OwnerRole != nil {
-		if role, err := h.deps.OwnerRole(ctx, ticket.UserID); err == nil && role != "" {
-			ownerRole = h.roleData(ctx, role)
-		}
-	}
+	// Every author's name is drawn with THAT author's role, resolved by user
+	// id. A member's reply used to borrow the ticket owner's colour whoever
+	// wrote it, and every staff reply was painted one fixed red.
+	ownerRoleName, ownerRole, replyViews := h.threadAuthors(ctx, ticket, replies)
 	viewerRole := h.roleData(ctx, user.Role)
 
 	render(c, http.StatusOK, "Ticket", "support_ticket.html", gin.H{
@@ -123,12 +120,76 @@ func (h *Handlers) TicketDetail(c *gin.Context) {
 		// The reply page hides "delete" from anyone but the ticket owner; the
 		// comparison used to read $.User off the host page data, which stops
 		// existing once the markup lives here.
-		"ViewerID":   viewerID(c),
-		"Ticket":     ticket,
-		"Replies":    replies,
-		"OwnerRole":  ownerRole,
-		"ViewerRole": viewerRole,
+		"ViewerID": viewerID(c),
+		"Ticket":   ticket,
+		"Replies":  replyViews,
+		// OwnerRole is the pill beside the owner's name; OwnerRoleName is the
+		// same role as a name, for the name widget.
+		"OwnerRole":     ownerRole,
+		"OwnerRoleName": ownerRoleName,
+		"ViewerRole":    viewerRole,
 	})
+}
+
+// replyView is one reply as the thread draws it: the stored row, plus its
+// author's own role for the name widget and, on a member's reply, the role
+// pill beside it. A staff reply carries the Staff tag instead of a pill.
+type replyView struct {
+	*TicketReply
+	// AuthorRole is the author's role name, "" when the host could not say —
+	// the widget then looks the member up by name itself.
+	AuthorRole string
+	// AuthorBadge is that role's display data (see roleData); nil on a staff
+	// reply.
+	AuthorBadge any
+}
+
+// threadAuthors resolves every author on a ticket page by user id: the
+// owner's role name and pill, and each reply author's own. One OwnerRole call
+// per distinct author and one RoleBadge call per distinct role — a thread is
+// usually its owner and one or two staff.
+//
+// By id rather than by the stored username, because that column is a
+// snapshot: a member renamed since they wrote keeps their colour here.
+func (h *Handlers) threadAuthors(ctx context.Context, t *SupportTicket, replies []*TicketReply) (ownerRole string, ownerBadge any, views []replyView) {
+	roles := map[int]string{}
+	roleOf := func(uid int) string {
+		if r, ok := roles[uid]; ok {
+			return r
+		}
+		r := ""
+		if h.deps.OwnerRole != nil {
+			if role, err := h.deps.OwnerRole(ctx, uid); err == nil {
+				r = role
+			}
+		}
+		roles[uid] = r
+		return r
+	}
+	badges := map[string]any{}
+	badgeOf := func(role string) any {
+		if role == "" {
+			role = defaultRoleName
+		}
+		if b, ok := badges[role]; ok {
+			return b
+		}
+		b := h.roleData(ctx, role)
+		badges[role] = b
+		return b
+	}
+
+	ownerRole = roleOf(t.UserID)
+	ownerBadge = badgeOf(ownerRole)
+	views = make([]replyView, 0, len(replies))
+	for _, r := range replies {
+		v := replyView{TicketReply: r, AuthorRole: roleOf(r.UserID)}
+		if !r.IsAdmin {
+			v.AuthorBadge = badgeOf(v.AuthorRole)
+		}
+		views = append(views, v)
+	}
+	return ownerRole, ownerBadge, views
 }
 
 func (h *Handlers) ReplyTicket(c *gin.Context) {
@@ -297,8 +358,9 @@ func ticketVisibleTo(t *SupportTicket, viewerID int, isAdmin bool) bool {
 	return pluginapi.VisibleTo(t.UserID, viewerID, isAdmin)
 }
 
-// roleData resolves role styling for the ticket detail chrome, falling back to
-// a neutral badge when the host offers none.
+// roleData resolves the role PILL for the ticket detail chrome, falling back
+// to a neutral badge when the host offers none. Only the pill: the name beside
+// it is the site's name widget, which owns name colour.
 //
 // The value is opaque here and rendered by the host's own template: role
 // display — colour, label, precedence — is host policy, and a plugin that

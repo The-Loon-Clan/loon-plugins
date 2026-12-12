@@ -15,6 +15,7 @@ package pluginapi
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -78,13 +79,16 @@ type Effect struct {
 	// Tinted says the effect carries its OWN colour and therefore overrides
 	// whatever colour the thing already had.
 	//
-	// This distinction is the whole reason the catalogue has a field for it. A
-	// rank can tint a username (pluginapi.Badge.TitleColor), and a bought
-	// effect that always painted itself gold would quietly delete that — a
-	// staff colour, an earned rank colour, gone because somebody bought a
-	// glow. So the untinted effects work in whatever colour is already there
-	// and compose; the tinted ones are the deliberate exception, and the member
+	// This distinction is the whole reason the catalogue has a field for it.
+	// The untinted effects work in whatever colour is already there and
+	// compose; the tinted ones are the deliberate exception, and the member
 	// choosing one can see in the preview what it does.
+	//
+	// On a USERNAME, what is "already there" is the name widget's decision
+	// (usertag.go): wearing any effect switches the name from its role colour
+	// to the member colour, so an untinted effect draws in that and a tinted
+	// one in its own. On a title the colour already there is the title's, and
+	// an untinted effect keeps it.
 	Tinted bool
 
 	// Animated marks an effect that moves. The host must not run it under
@@ -121,7 +125,7 @@ var Effects = []Effect{
 	{
 		Slug:        "aura",
 		Label:       "Aura",
-		Description: "A soft halo in whatever colour the text already is.",
+		Description: "A soft halo around the letters. On a name it shows in the member colour, in place of a role colour.",
 		Slots:       textSlots,
 	},
 	{
@@ -453,11 +457,29 @@ func Cosmetics(c *core.Core) (CosmeticResolver, bool) {
 // not work" to the person watching their own name in the header.
 const fxTTL = 5 * time.Second
 
+// Both maps are keyed on the lowercased name, and lookups lowercase too.
+// Member names are unique ignoring case, but rows keep the name they were
+// written under, and an admin may rename "alice" to "Alice". Those rows keep
+// the old spelling. The role lookup behind the name widget already ignores
+// case, so an exact-spelling effect lookup would draw the same member with
+// their effect on one page and without it, in the role colour, on the next.
 var fxCache struct {
 	mu       sync.RWMutex
 	worn     map[string]Worn
 	titles   map[string]Title
 	loadedAt time.Time
+}
+
+// foldNames re-keys a by-member map on the lowercased name.
+func foldNames[V any](m map[string]V) map[string]V {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]V, len(m))
+	for name, v := range m {
+		out[strings.ToLower(name)] = v
+	}
+	return out
 }
 
 // SlotClass returns the effect class for one member's one slot, or "".
@@ -467,14 +489,15 @@ func SlotClass(c *core.Core, slot, name string) string {
 	if name == "" || slot == "" {
 		return ""
 	}
+	key := strings.ToLower(name)
 	fxCache.mu.RLock()
 	fresh := time.Since(fxCache.loadedAt) < fxTTL
-	slug := fxCache.worn[name][slot]
+	slug := fxCache.worn[key][slot]
 	fxCache.mu.RUnlock()
 	if !fresh {
 		refreshCosmeticCache(c)
 		fxCache.mu.RLock()
-		slug = fxCache.worn[name][slot]
+		slug = fxCache.worn[key][slot]
 		fxCache.mu.RUnlock()
 	}
 	e, ok := EffectBySlug(slug)
@@ -496,14 +519,15 @@ func MemberTitle(c *core.Core, name string) Title {
 	if name == "" {
 		return Title{}
 	}
+	key := strings.ToLower(name)
 	fxCache.mu.RLock()
 	fresh := time.Since(fxCache.loadedAt) < fxTTL
-	t := fxCache.titles[name]
+	t := fxCache.titles[key]
 	fxCache.mu.RUnlock()
 	if !fresh {
 		refreshCosmeticCache(c)
 		fxCache.mu.RLock()
-		t = fxCache.titles[name]
+		t = fxCache.titles[key]
 		fxCache.mu.RUnlock()
 	}
 	if t.Text == "" {
@@ -544,9 +568,9 @@ func refreshCosmeticCache(c *core.Core) {
 	// discard the other's good copy.
 	fxCache.loadedAt = time.Now()
 	if wErr == nil {
-		fxCache.worn = worn
+		fxCache.worn = foldNames(worn)
 	}
 	if tErr == nil {
-		fxCache.titles = titles
+		fxCache.titles = foldNames(titles)
 	}
 }

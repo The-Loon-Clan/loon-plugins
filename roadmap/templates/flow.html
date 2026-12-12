@@ -118,6 +118,9 @@
         const CSRF = (document.cookie.match(/csrf_tok=([^;]+)/) || [])[1] || '';
         const VIEWER_ID = {{if .Username}}{{.UserID}}{{else}}0{{end}};
         const VIEWER_NAME = {{if .Username}}"{{.Username}}"{{else}}""{{end}};
+        // The viewer's own name as the site's name widget draws it, for the
+        // comment echoed locally when a post response carries no comment.
+        const VIEWER_TAG = {{if .Username}}{{userTag .Username}}{{else}}""{{end}};
         const VIEWER_IS_MOD = {{if .IsAdmin}}true{{else}}false{{end}};
 
         const $status = document.getElementById('flow-status');
@@ -1390,7 +1393,8 @@
             try {
                 const b = await restJSON('/flow/node/' + nodeID + '/comments', { method: 'GET' });
                 const list = (b.comments || []).map(c => ({
-                    user_id: c.user_id, username: c.username, body: c.body, created_at: c.created_at,
+                    user_id: c.user_id, username: c.username, username_html: c.username_html,
+                    body: c.body, created_at: c.created_at,
                 }));
                 commentsByNode.set(nodeID, list);
                 if (selectedKind === 'node' && selectedID === nodeID) renderComments(nodeID);
@@ -1406,8 +1410,11 @@
             if (!$list) return;
             const items = commentsByNode.get(nodeID) || [];
             if (items.length === 0) { $list.innerHTML = '<div class="flow-meta">No comments yet.</div>'; return; }
+            // username_html is the author drawn server-side by the site's
+            // name widget; the escaped text is only the fallback for a
+            // comment that arrived without it.
             $list.innerHTML = items.map(c =>
-                '<div class="flow-comment"><div class="flow-comment-meta">' + escapeText(c.username || 'user') + ' &middot; ' + escapeText((c.created_at || '').slice(0, 16).replace('T', ' ')) + '</div><div>' + escapeText(c.body || '') + '</div></div>'
+                '<div class="flow-comment"><div class="flow-comment-meta">' + (c.username_html || escapeText(c.username || 'user')) + ' &middot; ' + escapeText((c.created_at || '').slice(0, 16).replace('T', ' ')) + '</div><div>' + escapeText(c.body || '') + '</div></div>'
             ).join('');
         }
         async function sendComment(nodeID){
@@ -1418,9 +1425,9 @@
             $in.disabled = true;
             try {
                 const b = await restJSON('/flow/node/' + nodeID + '/comment', { method: 'POST', body: JSON.stringify({ body })});
-                const c = b.comment || { user_id: VIEWER_ID, username: VIEWER_NAME, body, created_at: new Date().toISOString() };
+                const c = b.comment || { user_id: VIEWER_ID, username: VIEWER_NAME, username_html: VIEWER_TAG, body, created_at: new Date().toISOString() };
                 const list = commentsByNode.get(nodeID) || [];
-                list.push({ user_id: c.user_id, username: c.username, body: c.body, created_at: c.created_at });
+                list.push({ user_id: c.user_id, username: c.username, username_html: c.username_html, body: c.body, created_at: c.created_at });
                 commentsByNode.set(nodeID, list);
                 if (selectedKind === 'node' && selectedID === nodeID) renderComments(nodeID);
                 $in.value = '';

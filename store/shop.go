@@ -64,8 +64,11 @@ type shopCard struct {
 	// Href opens this card's buy panel in the current view.
 	Href string
 	// Viewer and Initial are what a preview draws: the member's own name, and
-	// its first letter for an avatar placeholder.
-	Viewer, Initial string
+	// its first letter for an avatar placeholder. ViewerRole and ViewerFX are
+	// that name's role and worn name effect, because a name preview is the
+	// site's name widget: what the member looks like to everyone else.
+	Viewer, Initial      string
+	ViewerRole, ViewerFX string
 	// Hidden marks an inactive item, which only a previewer is shown — so the
 	// card says it is not what members see.
 	Hidden bool
@@ -236,10 +239,15 @@ type shopView struct {
 	Total     int
 }
 
+// shopViewer is who the previews are drawn for: a member's name, its role as
+// the name widget spells it, and the name effect they wear. Zero for a
+// visitor, whose previews draw no name.
+type shopViewer struct{ Name, Role, FX string }
+
 // buildShop turns the available items into the page. ownedBy answers, per
 // contributed type, what the viewer already holds; describe resolves a
 // contributed type's card (nil for a builtin).
-func buildShop(items []*Item, q shopQuery, now time.Time, viewer string,
+func buildShop(items []*Item, q shopQuery, now time.Time, viewer shopViewer,
 	describe func(*Item) *pluginapi.StoreItemTypeInfo,
 	ownedBy func(kind string) map[string]bool,
 ) shopView {
@@ -255,7 +263,8 @@ func buildShop(items []*Item, q shopQuery, now time.Time, viewer string,
 			Stock: it.Stock, InStock: it.InStock(),
 			Icon: it.Icon(), Category: builtinCategory(it.RewardType),
 			order: i, createdAt: it.CreatedAt,
-			Viewer: viewer, Initial: initial(viewer),
+			Viewer: viewer.Name, Initial: initial(viewer.Name),
+			ViewerRole: viewer.Role, ViewerFX: viewer.FX,
 			Hidden: !it.Active,
 		}
 		if it.RewardRef != "" && it.RewardDays > 0 {

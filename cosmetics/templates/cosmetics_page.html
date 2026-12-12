@@ -49,7 +49,11 @@
         <div class="fx-ground {{.GroundClass}} cz-preview__ground" data-cz-show="fx-profile">
             <span class="fx-frame-host {{.AvatarClass}} cz-preview__avatar" data-cz-show="fx-avatar"><span class="avatar avatar--round poster--h0"><span class="avatar__fallback">{{firstRune .Name}}</span></span></span>
             <div class="cz-preview__who">
-                <strong class="cz-preview__name {{.NameClass}}" data-cz-show="fx-name">{{.Name}}</strong>
+                {{/* The name is the site's name widget, as it draws this
+                     member everywhere else: the role colour, or with an
+                     effect on, the member colour (or the effect's own). The
+                     script swaps the effect on the chip's link. */}}
+                <strong class="cz-preview__name" data-cz-show="fx-name" data-cz-chip>{{nameChip .Name .Role .NameClass}}</strong>
                 {{/* The title line: its words and colour from the Title tab,
                      its effect from the Title style tab. */}}
                 <span class="cz-preview__title{{with .Title.Rarity}} title-rarity-{{.}}{{end}} {{.TitleClass}}" data-cz-title data-cz-show="fx-title">{{.Title.Label}}</span>
@@ -74,7 +78,7 @@
         {{end}}
     </ul>
     <div class="tab-content panel__body">
-        {{$name := .Name}}
+        {{$name := .Name}}{{$role := .Role}}{{$nameFX := .NameClass}}
         {{range $i, $t := .Tabs}}
         <div class="tab-pane{{if eq $i 0}} show active{{end}}" id="cz-{{.Key}}" role="tabpanel">
             <div class="cz-grid">
@@ -86,8 +90,9 @@
                     <span class="cz-card__preview">
                         {{if not .Value}}<span class="cz-card__none">None</span>
                         {{else if eq $t.Shape "avatar"}}<span class="fx-frame-host {{.Class}}"><span class="avatar avatar--round poster--h0"><span class="avatar__fallback">{{firstRune $name}}</span></span></span>
-                        {{else if eq $t.Shape "ground"}}<span class="fx-ground {{.Class}}"><span class="fx-ground__card">{{$name}}</span></span>
+                        {{else if eq $t.Shape "ground"}}<span class="fx-ground {{.Class}}"><span class="fx-ground__card">{{nameChip $name $role $nameFX}}</span></span>
                         {{else if and (eq $t.Shape "title") .Rarity}}<span class="cz-card__titletext title-rarity-{{.Rarity}}">{{.Label}}</span>
+                        {{else if eq $t.Shape "name"}}<span class="fx-preview">{{nameChip $name $role .Class}}</span>
                         {{else}}<span class="fx-preview {{.Class}}">{{$name}}</span>{{end}}
                     </span>
                     <span class="cz-card__body">
@@ -114,8 +119,10 @@
 {{/* The live preview: picking a card shows it in the preview above before
      you save; Undo (the form's reset) puts the saved look back. Vanilla and
      inline: no framework, no build step. The effect classes swap on the
-     element marked data-cz-show="<field>"; the title's words and colour come
-     from the Title tab's card. */}}
+     element marked data-cz-show="<field>" — for the name (data-cz-chip), on
+     the name widget's link, with the widget's user-tag--fx marking that an
+     effect is worn; the title's words and colour come from the Title tab's
+     card. */}}
 <script>
 (function () {
   var form = document.querySelector('[data-cz]');
@@ -125,8 +132,11 @@
     form.querySelectorAll('[data-cz-show]').forEach(function (el) {
       var picked = form.querySelector('input[name="' + el.dataset.czShow + '"]:checked');
       if (!picked) return;
-      fxClasses(el).forEach(function (c) { el.classList.remove(c); });
-      if (picked.dataset.class) el.classList.add(picked.dataset.class);
+      var chip = el.hasAttribute('data-cz-chip') ? el.querySelector('.user-tag') : null;
+      var target = (chip && chip.querySelector('.user-tag__link')) || el;
+      fxClasses(target).forEach(function (c) { target.classList.remove(c); });
+      if (picked.dataset.class) target.classList.add(picked.dataset.class);
+      if (chip) chip.classList.toggle('user-tag--fx', !!picked.dataset.class);
     });
     var t = form.querySelector('input[name="title"]:checked'), line = form.querySelector('[data-cz-title]');
     if (t && line) {

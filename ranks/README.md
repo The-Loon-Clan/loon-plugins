@@ -125,7 +125,10 @@ mirror, so a hidden or earned group can never surface in a legacy reader.
   implementation and the contract but never called `Register`, so it resolved
   as not-found until Stage 3.2; both consumers of that contract treat absence
   as a cosmetic degrade, which is why nothing complained.
-- **Extensions CONSUMED** (`Core.Lookup`): (none).
+- **Extensions CONSUMED** (`Core.Lookup`): `usertag.render.with` /
+  `usertag.render`, through pluginapi, for the roster names (the widget and
+  the admin page), drawn with the role the roster join carries. Absent,
+  pluginapi draws the same chip itself.
 
 ## Lifecycle
 - **Provision**: builds the `PGStore` over `SchemaDB("ranks")`; the web/all leg

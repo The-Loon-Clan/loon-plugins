@@ -56,12 +56,16 @@ Store: self-contained `PGStore` built at Provision.
   own. Collapsing them would silently widen one. **What counts as either is
   host policy** — a plugin hard-coding "role >= mod" decides something the
   operator owns.
-- `OwnerRole` — the author's role name, for the detail page's role chrome.
-  Optional; without it the page falls back to the default role, which is why a
-  deleted account does not blank a ticket.
-- `RoleBadge` — the host's role display data, rendered by the host's own
-  template and never inspected here. Optional; without it, a neutral badge with
-  the same field names is used, so the template renders either way.
+- `OwnerRole` — an author's role name by user id: the ticket owner and every
+  reply author, so each name is drawn with its OWN role (a reply used to
+  borrow the owner's colour, and staff replies were one fixed red). Optional;
+  without it the pill falls back to the default role and the name widget looks
+  the member up by name, which is why a deleted account does not blank a
+  ticket.
+- `RoleBadge` — the host's role display data for the role PILL beside a name,
+  never inspected here and never used to colour the name itself (the site's
+  name widget owns that). Optional; without it, a neutral badge with the same
+  field names is used, so the template renders either way.
 - `NotifyNewTicket`, `NotifyReply` — optional as a pair. A host with no
   notification system still has a working ticket surface; it just does not
   announce.
@@ -72,7 +76,10 @@ Config keys: none. `Metadata.Requires`: none.
 
 - Host hooks SET: **(none)**
 - Extensions PUBLISHED: **(none)**
-- Extensions CONSUMED: **(none)**
+- Extensions CONSUMED: `usertag.render.with` / `usertag.render`, through
+  `pluginapi.UserTagFuncs` — every author name is the site's name widget,
+  with that author's own role (resolved by user id through `OwnerRole`).
+  Absent, pluginapi draws the same chip itself.
 
 Absence is information here: unlike communities, this surface feeds nothing
 else on the site.

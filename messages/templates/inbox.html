@@ -47,7 +47,10 @@
                             <span class="ib-avatar-fallback ib-avatar-system" title="System message">📣</span>
                         {{end}}
                         <div class="ib-body">
-                            <div class="ib-name">{{.DisplayName}}</div>
+                            {{/* The row is a link, so the name widget's no-link
+                                 form; the system label is not a member and stays
+                                 text. */}}
+                            <div class="ib-name">{{if .Member}}{{userTagPlain .DisplayName}}{{else}}{{.DisplayName}}{{end}}</div>
                             <div class="ib-preview">{{preview .Subtitle}}</div>
                         </div>
                         <div class="ib-meta">
@@ -128,7 +131,7 @@
                     {{/* ── Active DM thread ── */}}
                     <div class="ib-pane-head">
                         <div>
-                            <strong>{{.ActiveCpName}}</strong>
+                            <strong>{{userTag .ActiveCpName}}</strong>
                             <div class="ib-pane-sub">{{len .ActiveMessages}} message{{if ne (len .ActiveMessages) 1}}s{{end}}</div>
                         </div>
                         <div class="d-flex gap-2 align-items-center">
@@ -159,7 +162,7 @@
                         <div class="ib-msg-row {{if eq .SenderID $me}}from-me{{else}}from-them{{end}}">
                             <div class="ib-msg-meta">
                                 {{relativeTime .CreatedAt}}
-                                {{if eq .SenderID $me}}· you{{else}}· {{.SenderUsername}}{{end}}
+                                {{if eq .SenderID $me}}· you{{else}}· {{userTag .SenderUsername}}{{end}}
                             </div>
                             <div class="ib-msg {{if eq .SenderID $me}}ib-msg-from-me{{else}}ib-msg-from-them{{end}}">{{markdown .Body}}</div>
                         </div>
@@ -192,7 +195,7 @@
                     <div class="ib-pane-head">
                         <div>
                             <strong>{{.ActiveMessage.Title}}</strong>
-                            <div class="ib-pane-sub">From {{.ActiveMessage.FromName}} · {{.ActiveMessage.CreatedAt.Format "Jan 02, 2006 15:04"}}</div>
+                            <div class="ib-pane-sub">From {{if .ActiveMessage.FromMember}}{{userTag .ActiveMessage.FromName}}{{else}}{{.ActiveMessage.FromName}}{{end}} · {{.ActiveMessage.CreatedAt.Format "Jan 02, 2006 15:04"}}</div>
                         </div>
                         <form method="POST" action="/inbox/{{.ActiveMessage.ID}}/dismiss" class="d-inline"
                               onsubmit="return confirm('Dismiss this message?');">

@@ -24,14 +24,20 @@ type Viewer struct {
 
 // Deps carries what the plugin cannot do for itself.
 //
-// The message ENVELOPE never crosses this seam, and that is the whole design.
-// The obvious move was to promote the host's ChatMessage into a shared
+// The message ENVELOPE never crosses this seam as a type, and that was the
+// design. The obvious move was to promote the host's ChatMessage into a shared
 // contract package, because Subscribe hands back a typed channel and channel
-// element types cannot be adapted. But the plugin only ever forwards a
-// message: history goes straight to c.JSON, and a live message goes straight
-// into an SSE frame. It reads no field, ever. So the host encodes and this
-// side moves bytes — which keeps the contract change, and the churn it would
-// have forced through the Discord and IRC bots, from happening at all.
+// element types cannot be adapted. But the plugin only ever forwarded a
+// message, so the host encodes and this side moves bytes — which kept the
+// contract change, and the churn it would have forced through the Discord and
+// IRC bots, from happening at all.
+//
+// It now reads three fields of each message (author, source, role) to draw
+// the author through the site's username widget, which a script cannot do for
+// itself (names.go). It reads them as pluginapi.ChatMessage, which became the
+// bridge bots' shared envelope after this seam was written, so that costs no
+// contract either: Recent still returns any, and Subscribe still yields
+// encoded frames.
 type Deps struct {
 	// Viewer identifies the requester; nil when anonymous.
 	Viewer func(c *gin.Context) *Viewer

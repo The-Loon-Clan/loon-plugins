@@ -11,6 +11,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/the-loon-clan/loon/core"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
 )
 
 //go:embed templates/*.html
@@ -43,6 +45,8 @@ type adminVM struct {
 // really the tracker's data.
 type memberVM struct {
 	*Aggregate
+	// Username is the member's name, drawn by the site's name widget; "" when
+	// core.Users could not resolve it, and the row then shows the id instead.
 	Username string
 	Entitled bool
 	Ratio    float64
@@ -63,7 +67,11 @@ func (p *Plugin) registerViews(c *core.Core) error {
 }
 
 func (p *Plugin) parseTemplates() error {
-	t, err := template.New("").Funcs(template.FuncMap{
+	// Member names are the site's name widget (role colour, worn name effect,
+	// profile link). The getter reads p.core at render, so a page drawn before
+	// Provision still gets a correct chip.
+	names := pluginapi.UserTagFuncs(func() *core.Core { return p.core })
+	t, err := template.New("").Funcs(names).Funcs(template.FuncMap{
 		"ts": func(t *time.Time) string {
 			if t == nil || t.IsZero() {
 				return "—"
@@ -146,15 +154,16 @@ func (p *Plugin) renderAdmin(ctx context.Context, sort, msg, errMsg string) (tem
 		return "", err
 	}
 	for _, a := range aggs {
-		row := memberVM{Aggregate: a, Username: fmt.Sprintf("#%d", a.UserID)}
+		row := memberVM{Aggregate: a}
 		// Name and entitlement resolved per row, which is an N+1 this page can
 		// afford: it is a mod-only oversight table capped at 100, and core.Users
 		// caches DisplayName. The alternative — a batch lookup seam — would be
 		// machinery for one admin page.
 		if p.core.Users != nil {
 			// The error is ignored deliberately rather than by accident: a name
-			// this page cannot resolve falls back to "#<id>", which is still a
-			// usable oversight row. Failing the whole table because one member
+			// this page cannot resolve shows as "#<id>" (the template's job, so
+			// the placeholder is never drawn as a member's name), which is still
+			// a usable oversight row. Failing the whole table because one member
 			// lookup hiccuped would be the wrong trade.
 			if name, err := p.core.Users.DisplayName(ctx, a.UserID); err == nil && name != "" {
 				row.Username = name

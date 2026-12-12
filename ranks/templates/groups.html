@@ -171,7 +171,7 @@
             <span class="text-muted">Members:</span>
             {{range .Roster}}
             <span class="d-inline-flex align-items-center gap-1 me-2">
-              {{.Username}}
+              {{userTagRole .Username .Role}}
               {{if $.CanAssign}}
               <form method="POST" action="/admin/p/groups/remove-member" class="d-inline"
                     onsubmit="return confirm('Remove {{.Username}} from {{$gname}}?');">

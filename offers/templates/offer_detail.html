@@ -68,7 +68,7 @@
                     </div>
                     {{if .Backers}}
                     <div class="od-note mt-1">
-                        {{range $i, $b := .Backers}}{{if $i}}, {{end}}{{$b.Username}}{{if $b.Points}} ({{$b.Points}} pts){{end}}{{end}}
+                        {{range $i, $b := .Backers}}{{if $i}}, {{end}}{{userTag $b.Username}}{{if $b.Points}} ({{$b.Points}} pts){{end}}{{end}}
                     </div>
                     {{end}}
                     {{if .Request.FileFilter}}

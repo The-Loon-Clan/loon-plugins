@@ -301,8 +301,11 @@ const roadmapCSS = `/* from flow.html */
         .mockup-meta { padding: 0.6rem 0.75rem; font-size: 0.85rem; }
         .mockup-meta .label { font-weight: 600; color: var(--text-primary); }
         .mockup-meta .sub   { font-size: 0.72rem; color: var(--text-muted); }
-        .mockup-meta a      { color: inherit; text-decoration: none; }
-        .mockup-meta a:hover{ color: var(--blue); }
+        /* Not the author's name: that is the site's name widget, which owns
+           its colour. :where() keeps these rules at their old weight, so the
+           .label link above still wins its colour from them. */
+        .mockup-meta a:where(:not(.user-tag__link))       { color: inherit; text-decoration: none; }
+        .mockup-meta a:where(:not(.user-tag__link)):hover { color: var(--blue); }
         .mockup-vote-pill {
             display: inline-flex; align-items: center; gap: 4px;
             font-size: 0.72rem; color: var(--text-muted);
@@ -448,15 +451,19 @@ const roadmapCSS = `/* from flow.html */
         .prop-status-done        { background: rgba(74,222,128,0.22);  color: #4ade80; }
         .prop-status-declined    { background: rgba(248,113,113,0.22); color: #ff9595; }
 
-        .role-badge {
+        /* The role pill beside a request's author. Scoped to this page's rows:
+           every plugin's sheet is linked on every page, so bare .role-badge /
+           .role-* rules here restyled the role pills other plugins draw (and
+           tinted anything else carrying a .role-* class) site-wide. */
+        .prop-meta .role-badge {
             font-size: 0.62rem; padding: 2px 8px; border-radius: 999px;
             font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
         }
-        .role-admin       { background: rgba(var(--bs-danger-rgb), 0.2); color: var(--bs-danger); }
-        .role-contributor { background: rgba(91,138,245,0.2); color: var(--blue); }
+        .prop-meta .role-admin       { background: rgba(var(--bs-danger-rgb), 0.2); color: var(--bs-danger); }
+        .prop-meta .role-contributor { background: rgba(91,138,245,0.2); color: var(--blue); }
         /* .role-admin and .role-contributor had rules and this did not, so a
            moderator's badge rendered as bare text beside an admin's red one. */
-        .role-mod         { background: rgba(var(--bs-success-rgb), 0.2); color: var(--bs-success); }
+        .prop-meta .role-mod         { background: rgba(var(--bs-success-rgb), 0.2); color: var(--bs-success); }
 
         /* ── The full list ───────────────────────────────────────── */
         .prop-row {
@@ -515,8 +522,10 @@ const roadmapCSS = `/* from flow.html */
             border: 1px solid rgba(251,191,36,0.3);
             border-radius: 4px; font-size: 0.78rem;
         }
-        .dup-hint a { color: var(--bs-warning); text-decoration: none; }
-        .dup-hint a:hover { text-decoration: underline; }
+        /* The hint's links, not the author's name in it: that is the site's
+           name widget, which owns its colour. */
+        .dup-hint a:where(:not(.user-tag__link)) { color: var(--bs-warning); text-decoration: none; }
+        .dup-hint a:where(:not(.user-tag__link)):hover { text-decoration: underline; }
 
 /* from help_roadmap.html */
         .rc-section {

@@ -106,7 +106,10 @@ member can legitimately add several to a release by supplying different links.
 
 ## Hooks & callbacks
 
-- **Consumes:** `media.intake`, `csrf.token`, `core.Users`, `core.WidgetItem`.
+- **Consumes:** `media.intake`, `csrf.token`, `core.Users`, `core.WidgetItem`,
+  and `pluginapi.UserTagFuncs`: every contributor's name is the site's one
+  username widget (role colour, any worn name effect, profile link). The widget
+  colours no name itself.
 - **Publishes:** nothing yet. `SummariesFor` exists and is the obvious seam for
   a listing that wants "HEVC at 10.4 Mb/s" beside a row; it has no contract
   because nothing consumes it yet, and inventing one before there is a second

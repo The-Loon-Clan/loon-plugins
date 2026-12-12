@@ -43,7 +43,7 @@ func shopData(items []*Item, open, balance int,
 	if describe == nil {
 		describe = func(*Item) *pluginapi.StoreItemTypeInfo { return nil }
 	}
-	v := buildShop(items, shopQuery{Open: open}, time.Now(), "kanri", describe,
+	v := buildShop(items, shopQuery{Open: open}, time.Now(), shopViewer{Name: "alice"}, describe,
 		func(string) map[string]bool { return owned })
 	return map[string]any{"Shop": v, "Balance": balance}
 }
@@ -201,7 +201,7 @@ func TestPanelListsSoonPerksApart(t *testing.T) {
 // The compare view draws a column per card with the full perk list, in the
 // card's rarity colour.
 func TestCompareViewRenders(t *testing.T) {
-	v := buildShop(rankRows(), shopQuery{Cat: "ranks", Compare: true}, time.Now(), "kanri",
+	v := buildShop(rankRows(), shopQuery{Cat: "ranks", Compare: true}, time.Now(), shopViewer{Name: "alice"},
 		func(*Item) *pluginapi.StoreItemTypeInfo { return nil }, func(string) map[string]bool { return nil })
 	got := render(t, "store.html", map[string]any{"Shop": v, "Balance": 0})
 	for _, want := range []string{
@@ -214,12 +214,56 @@ func TestCompareViewRenders(t *testing.T) {
 		}
 	}
 	// The shelf: hover perks on the card, live ones only plus a count.
-	shelfHTML := render(t, "store.html", map[string]any{"Shop": buildShop(rankRows(), shopQuery{Cat: "ranks"}, time.Now(), "kanri",
+	shelfHTML := render(t, "store.html", map[string]any{"Shop": buildShop(rankRows(), shopQuery{Cat: "ranks"}, time.Now(), shopViewer{Name: "alice"},
 		func(*Item) *pluginapi.StoreItemTypeInfo { return nil }, func(string) map[string]bool { return nil }), "Balance": 0})
 	if !strings.Contains(shelfHTML, `<span class="shop-card__perk">150 downloads/day</span>`) || !strings.Contains(shelfHTML, "+1 coming soon") {
 		t.Error("the card's hover perk list is missing")
 	}
 	if !strings.Contains(shelfHTML, "Compare all") {
 		t.Error("the ranks shelf offers no Compare link")
+	}
+}
+
+// A name preview is the site's name widget, drawn for the viewer: their role,
+// and the effect on sale in place of the one they wear — so a staff member
+// sees their colour give way to the member colour, as everyone else would. A
+// background card names them as they look now. Every card is a link, so no
+// name in one may be.
+func TestNamePreviewsAreTheNameWidget(t *testing.T) {
+	items := []*Item{
+		{ID: 1, Name: "Gold aura", PointsCost: 900, RewardType: "cosmetic", Stock: -1},
+		{ID: 2, Name: "Aurora", PointsCost: 900, RewardType: "cosmetic", Stock: -1},
+	}
+	infos := map[int]*pluginapi.StoreItemTypeInfo{
+		1: {Kind: "cosmetic", Category: pluginapi.StoreCategoryNameStyles,
+			Preview: &pluginapi.StorePreview{Shape: pluginapi.StorePreviewName, Class: "fx-glow-gold"}},
+		2: {Kind: "cosmetic", Category: pluginapi.StoreCategoryBackgrounds,
+			Preview: &pluginapi.StorePreview{Shape: pluginapi.StorePreviewGround, Class: "fx-bg-aurora"}},
+	}
+	v := buildShop(items, shopQuery{}, time.Now(), shopViewer{Name: "alice", Role: "mod", FX: "fx-aura"},
+		func(it *Item) *pluginapi.StoreItemTypeInfo { return infos[it.ID] },
+		func(string) map[string]bool { return nil })
+	got := render(t, "store.html", map[string]any{"Shop": v, "Balance": 0})
+	for _, want := range []string{
+		`<span class="shop-art shop-art--name"><span class="fx-preview"><span class="user-tag user-tag--mod user-tag--fx"><span class="user-tag__link fx-glow-gold" title="Moderator">alice</span></span></span></span>`,
+		`<span class="fx-ground fx-bg-aurora"><span class="fx-ground__card"><span class="user-tag user-tag--mod user-tag--fx"><span class="user-tag__link fx-aura" title="Moderator">alice</span></span></span></span>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("store page lacks the name widget %q", want)
+		}
+	}
+	if strings.Contains(got, `<a class="user-tag__link`) {
+		t.Error("a name preview carries a profile link inside its card's link")
+	}
+	if strings.Contains(got, `class="fx-preview fx-glow-gold"`) {
+		t.Error("the name preview wears its effect outside the name widget")
+	}
+
+	// A visitor has no name to preview.
+	anon := render(t, "store.html", map[string]any{"Shop": buildShop(items, shopQuery{}, time.Now(), shopViewer{},
+		func(it *Item) *pluginapi.StoreItemTypeInfo { return infos[it.ID] },
+		func(string) map[string]bool { return nil }), "Balance": 0})
+	if strings.Contains(anon, "user-tag") {
+		t.Error("a visitor's preview drew a name chip for nobody")
 	}
 }

@@ -259,9 +259,13 @@
          outside it. */}}
     <span class="shop-art shop-art--avatar"><span class="fx-frame-host {{.Class}}"><span class="avatar avatar--round poster--h0"><span class="avatar__fallback">{{$.Initial}}</span></span></span></span>
     {{else if eq .Shape "ground"}}
-    <span class="shop-art shop-art--ground"><span class="fx-ground {{.Class}}"><span class="fx-ground__card">{{$.Viewer}}</span></span></span>
+    <span class="shop-art shop-art--ground"><span class="fx-ground {{.Class}}"><span class="fx-ground__card">{{nameChip $.Viewer $.ViewerRole $.ViewerFX}}</span></span></span>
     {{else}}
-    <span class="shop-art shop-art--name"><span class="fx-preview {{.Class}}">{{$.Viewer}}</span></span>
+    {{/* The name is the site's name widget wearing the effect for sale —
+         the member colour in place of the role's, or the effect's own — so
+         the preview is what everyone else would see. Unlinked: the card is
+         a link already. */}}
+    <span class="shop-art shop-art--name"><span class="fx-preview">{{nameChip $.Viewer $.ViewerRole .Class}}</span></span>
     {{end}}
 {{else}}
     <svg class="icon shop-art shop-art--icon" aria-hidden="true"><use href="#{{.Icon}}"></use></svg>

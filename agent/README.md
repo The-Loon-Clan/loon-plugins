@@ -48,7 +48,10 @@ survivable — the card rendered empty forever, which is indistinguishable from
 
 ## Hooks & Callbacks
 - Host hooks SET: (none).
-- Extensions PUBLISHED / CONSUMED: (none).
+- Extensions PUBLISHED: (none).
+- Extensions CONSUMED: `usertag.render.with` / `usertag.render`, through
+  `pluginapi.UserTagFuncs`, for the owner column of the admin roster. Absent,
+  pluginapi draws the same chip itself.
 
 ## Lifecycle
 - **Provision**: validates `Deps`, registers the two views. No-op outside the

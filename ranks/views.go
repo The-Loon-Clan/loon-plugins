@@ -130,7 +130,11 @@ func (p *Plugin) renderGroups(c *gin.Context) (template.HTML, error) {
 		vm.Groups = append(vm.Groups, row)
 	}
 
-	tmpl, err := template.ParseFS(viewTemplates, "templates/groups.html")
+	// The roster's names are the site's name widget, with the role the roster
+	// join carries.
+	tmpl, err := template.New("groups.html").
+		Funcs(pluginapi.UserTagFuncs(func() *core.Core { return p.core })).
+		ParseFS(viewTemplates, "templates/groups.html")
 	if err != nil {
 		return "", err
 	}

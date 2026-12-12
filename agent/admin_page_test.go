@@ -113,6 +113,10 @@ func TestRosterCountsOnlineAndNotActive(t *testing.T) {
 			t.Errorf("roster missing %q", name)
 		}
 	}
+	// The owner column is the site's name widget, not a bare name.
+	if !strings.Contains(s, `<td><span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/kanri" title="Member">kanri</a></span></td>`) {
+		t.Errorf("owner is not the name widget:\n%s", s)
+	}
 	// An unknown state is shown as itself rather than mislabelled Active,
 	// and the summary above must not call it revoked either.
 	if strings.Contains(s, "revoked") {

@@ -36,6 +36,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 	}
 	// Templates are parsed here, not at package init: the markdown helper is a
 	// Deps function and Deps does not exist until now.
+	tagCore = c
 	parseTemplates()
 	db := c.Storage.DB()
 	if db == nil {

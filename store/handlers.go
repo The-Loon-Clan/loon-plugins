@@ -161,10 +161,12 @@ func (h *Handlers) StorePage(c *gin.Context) {
 	if err != nil {
 		h.errs.Report(ctx, "store/list", err)
 	}
-	balance, viewer, uid := 0, "", int64(0)
+	balance, viewer, uid := 0, shopViewer{}, int64(0)
 	if user != nil {
 		balance, _ = h.points.Balance(ctx, user.ID)
-		viewer, uid = user.Username, user.ID
+		viewer = shopViewer{Name: user.Username, Role: pluginapi.UserTagRoleOf(user.Role),
+			FX: pluginapi.NameClass(h.core, user.Username)}
+		uid = user.ID
 	}
 	// The buy controls, per ITEM rather than per kind: a contributed type
 	// shapes its widget from the def's own reward_ref, so two charity items

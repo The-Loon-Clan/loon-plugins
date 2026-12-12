@@ -14,6 +14,10 @@ const titleCSS = `
 .cz-preview__avatar .avatar { width: 6rem; height: 6rem; font-size: 2.2rem; }
 .cz-preview__who { display: grid; gap: .3rem; min-width: 0; }
 .cz-preview__name { font-size: 1.6rem; line-height: 1.2; }
+/* The name previews are the host's name widget, which owns their colour and
+   effect; this page only keeps their sample's heavier weight. */
+.cz-preview__name .user-tag .user-tag__link,
+.cz-card__preview .fx-preview .user-tag .user-tag__link { font-weight: 700; }
 .cz-preview__title { font-weight: 700; min-height: 1.2em; }
 .cz-preview__foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem;
                     padding: .9rem 1.25rem; border-top: 1px solid var(--border, #2a3342); }

@@ -34,6 +34,10 @@ Admin knobs live at **Admin → Settings → Games**.
 - `pluginapi.RankStats` (optional) — the member figures charity finds need
   with; absent disables charity and the page says so.
 - `games.csrf` — host token func, the rewards.csrf story.
+- `pluginapi.UserTagFuncs` — the last pot's winner is the site's one username
+  widget (role colour, any worn name effect, profile link). The winner named
+  in the "filled" notice stays plain text: it comes back from the redirect's
+  query string, where anyone can write any name.
 - **publishes** `store.itemtype.charity` (`pluginapi.StoreItemType`) — charity
   as a purchasable item. Registered in **Start**, and only where `RankStats`
   answered: an item that refuses every buyer is worse than no item. The store

@@ -20,6 +20,15 @@ plugin owns the `/chat` **surface** and the host owns the pipe.
 - `GET  /api/chat/stream` — Server-Sent Events: one frame per message, plus an
   `online` event every 15s.
 - `GET  /api/chat/online` — current viewer count and names.
+
+Every message these return carries `author_html` when its author is a member
+of the site, and every list of online names has `users_html` beside it, index
+for index. Both are the site's one username widget
+(`pluginapi.RenderUserTagWith`), drawn here on the server because the page
+builds its lines in JavaScript and a script cannot call a template function.
+The page inserts that markup as it is and colours no name itself; a Discord or
+IRC name with no account here has no chip and stays plain text. See
+[Member names](#member-names).
 - `POST /api/chat/send` — post to the Discord webhook. Rate-limited to one
   message per user per 2 seconds, capped at 2000 chars, with
   `allowed_mentions: {parse: []}` so nobody can `@everyone` through it.
@@ -51,12 +60,36 @@ element type cannot be adapted the way a struct can. That would have meant a
 contract change rippling through the Discord and IRC bots, which publish into
 the same hub.
 
-It turned out to be unnecessary. This plugin never reads a message field —
-history goes straight to the JSON encoder, and a live message goes straight
-into an SSE frame. So `Recent` returns `any` and `Subscribe` yields
+It turned out to be unnecessary. The plugin only ever forwarded a message —
+history went straight to the JSON encoder, and a live message straight into an
+SSE frame. So `Recent` returns `any` and `Subscribe` yields
 **already-encoded** `[]byte`. The host encodes; the plugin moves bytes. No
 shared type, no churn in two sibling plugins, and no extra work: the SSE
 handler used to marshal each message itself.
+
+It now reads three fields of each message (`author`, `source`, `role`) to draw
+the author's name, decoding them as `pluginapi.ChatMessage`, which has since
+become the bridge bots' shared envelope. That changes nothing on the host
+side: the seam is still `any` and encoded frames.
+
+### Member names
+
+A line's author is drawn as a member only when the envelope vouches for one:
+`role` is set (the Discord or IRC bridge matched a linked account and wrote its
+username into `author`) or `source` is `"site"` (typed on `/chat` and relayed
+back through one of the site's own webhooks; the Discord bridge gives no other
+webhook that source, because a webhook picks its own display name). The name
+must also still resolve to an account through `core.Users`: a renamed member's
+old lines would otherwise link to nobody, and lines stored before the bridge
+made that distinction carry `"site"` for any webhook in the guild. The chip
+uses the account's current spelling and role, so an old line matches the
+member as they are drawn everywhere else.
+
+Drawn chips are remembered for five seconds: every open page has its own SSE
+subscription and decorates the same message, and forty readers should not mean
+forty lookups. A frame that does not decode as a message is dropped, and only
+the chip drawn here ever travels as `author_html`, so nothing else that
+reaches the hub can arrive under the one key the page inserts as markup.
 
 `Subscribe` returns a cancel that **must** be called — the SSE handler defers
 it. Without it the host keeps fanning out to a channel nobody reads and the
@@ -79,6 +112,8 @@ presence list keeps counting a viewer who has left. It is safe to call twice.
 - `templates/chat.html` — the whole page body: three-column layout, CSS, and
   the SSE client.
 - `handlers.go` — recent / stream / online / send, and the rate limiter.
+- `names.go` — the member chips: which authors are members, `author_html`,
+  `users_html`, and the five-second memory.
 
 ## Testing
 The page fragment renders from a **struct** view model rather than a map, and

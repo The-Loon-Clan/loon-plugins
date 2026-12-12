@@ -186,8 +186,11 @@ func (p *Plugin) renderGroupRoster(gc *gin.Context, cfg string) (template.HTML, 
 			len(members))
 		b.WriteString(`<div class="panel__body"><ul class="member-list">`)
 		for _, m := range members {
-			fmt.Fprintf(&b, `<li><a href="/u/%[1]s">%[1]s</a></li>`,
-				template.HTMLEscapeString(m.Username))
+			// The site's name widget, with the role the roster join already
+			// carries: escaped and path-escaped there, and coloured by the
+			// host's one rule rather than as a bare link.
+			fmt.Fprintf(&b, `<li>%s</li>`, pluginapi.RenderUserTagWith(p.core,
+				pluginapi.UserTagOptions{Name: m.Username, Role: m.Role}))
 		}
 		b.WriteString(`</ul></div></section>`)
 	}

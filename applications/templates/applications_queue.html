@@ -51,6 +51,10 @@
             <li class="app-queue__item">
                 <div class="app-queue__head">
                     <strong>{{.Email}}</strong>
+                    {{/* The name they ASKED for, which is not a member's name:
+                         no account exists yet, and a profile link here could
+                         land on a different member who already has it. Plain
+                         text on purpose, never the site's username widget. */}}
                     {{if .Username}}<span class="chip">wants {{.Username}}</span>{{end}}
                     <span class="text-muted small">applied {{.CreatedAt.Format "2 Jan 2006"}}</span>
                     {{/* The fingerprint, not the address — see hashIP. Shown so
@@ -92,6 +96,7 @@
                     <div class="data-table__name-body">
                         <span class="data-table__title">{{.Email}}</span>
                         <div class="data-table__meta">
+                            {{/* Requested, not an account: plain, as above. */}}
                             {{if .Username}}<span>wanted {{.Username}}</span>{{end}}
                             {{/* Whether the door actually opened, not only that
                                  somebody clicked accept. */}}

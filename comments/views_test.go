@@ -1,12 +1,58 @@
 package comments
 
 import (
+	"context"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/the-loon-clan/loon/core"
 )
+
+// An author is drawn by the site's username widget, the same chip as on every
+// other page; the placeholder for an author who could not be resolved is plain
+// text, because it names nobody.
+func TestCommentAuthorsAreTheSiteUsernameWidget(t *testing.T) {
+	c := &core.Core{Users: core.NewUsers(core.UsersAdapter{
+		GetByUsernameFn: func(_ context.Context, name string) (*core.User, error) {
+			if name == "Alice" {
+				return &core.User{ID: 5, Username: name, Role: core.RoleMod}, nil
+			}
+			return nil, nil
+		},
+	})}
+	tmpl, err := parseTemplates(func() *core.Core { return c })
+	if err != nil {
+		t.Fatalf("templates: %v", err)
+	}
+	var sb strings.Builder
+	if err := tmpl.ExecuteTemplate(&sb, "comments_widget.html", map[string]any{
+		"Comments": []commentVM{
+			{ID: 1, Author: "Alice", Named: true, Body: "Good encode.", When: time.Now()},
+			{ID: 2, Author: "a member", Body: "Thanks.", When: time.Now()},
+		},
+		"Kind": "release", "SubjectID": int64(7), "CanPost": true,
+		"CSRF": "tok", "Max": bodyMax, "Back": "/release/7",
+	}); err != nil {
+		t.Fatalf("comments_widget.html: %v", err)
+	}
+	out := sb.String()
+	for _, want := range []string{
+		`<span class="comment__author"><span class="user-tag user-tag--mod">`,
+		`<a class="user-tag__link" href="/u/Alice" title="Moderator">Alice</a>`,
+		`<strong class="comment__author">a member</strong>`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("rendered widget lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `href="/u/a%20member"`) || strings.Contains(out, `href="/u/a member"`) {
+		t.Error("the placeholder was drawn as a member's name")
+	}
+}
 
 // The redirect target is the one piece of this plugin an attacker controls: it
 // arrives in a form field, and trusting it turns every comment form into an

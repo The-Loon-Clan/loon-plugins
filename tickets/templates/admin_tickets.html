@@ -29,9 +29,12 @@
                 </thead>
                 <tbody>
                     {{range .Tickets}}
+                    {{/* The whole row opens the ticket, so the member's name is
+                         the name widget's no-link form: a profile link inside
+                         it would race the row's own click. */}}
                     <tr class="cursor-pointer" onclick="window.location='/support/{{.ID}}'">
                         <td class="text-muted fs-sm">{{.ID}}</td>
-                        <td class="fs-md">{{.Username}}</td>
+                        <td class="fs-md">{{userTagPlain .Username}}</td>
                         <td>
                             <div style="font-size:0.88rem;font-weight:500;">{{.Subject}}</div>
                         </td>

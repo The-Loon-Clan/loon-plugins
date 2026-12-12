@@ -8,12 +8,22 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
+	"github.com/the-loon-clan/loon/core"
 )
 
 //go:embed templates/*.html
 var pageFS embed.FS
 
 var pageTmpl *template.Template
+
+// tagCore is the Core, kept for the username widget (pluginapi.UserTagFuncs
+// reads it on every call). Package level because the FuncMap is bound once
+// and the funcs it binds need a handle that outlives Provision. Nil until
+// Provision, which the widget treats as "no host" and still draws a correct
+// chip.
+var tagCore *core.Core
 
 // parseTemplates binds the seam the markup calls and parses the fragments.
 //
@@ -25,11 +35,19 @@ func parseTemplates() error {
 	if deps.RelativeTime == nil {
 		return nil
 	}
-	t, err := template.New("playlists").Funcs(template.FuncMap{
+	funcs := template.FuncMap{
 		"relativeTime": func(v any) string { return deps.RelativeTime(v) },
-		"userTag":      userTag,
 		"hue":          hueBucket,
-	}).ParseFS(pageFS, "templates/*.html")
+	}
+	// Every owner's name is the site's one username widget: userTag,
+	// userTagPlain and the rest, drawn by the host where it publishes a
+	// renderer (role colour, any worn name effect, profile link). This used to
+	// be a callback of this plugin's own, Deps.RenderUserTag, which no other
+	// plugin had and which never carried the owner's role.
+	for name, fn := range pluginapi.UserTagFuncs(func() *core.Core { return tagCore }) {
+		funcs[name] = fn
+	}
+	t, err := template.New("playlists").Funcs(funcs).ParseFS(pageFS, "templates/*.html")
 	if err != nil {
 		return err
 	}
@@ -90,23 +108,6 @@ func paginationHTML(page, pageSize, totalItems int, baseURL string) template.HTM
 // legacyPagination is the host's pagination VIEW-MODEL, or nil.
 //
 // Only the host's own copies of these templates read it, and only on the
-
-// userTag is the host's username chip, or a plain link to the profile.
-//
-// The fallback is deliberately unstyled rather than an approximation of
-// somebody's chip: a plugin guessing at a host's role colours gets them wrong
-// on every host but one, and wrong colours on a username say something false
-// about that member.
-func userTag(name string) template.HTML {
-	if name == "" {
-		return ""
-	}
-	if deps.RenderUserTag != nil {
-		return deps.RenderUserTag(name)
-	}
-	return template.HTML(`<a href="/u/` + template.HTMLEscapeString(name) + `">` +
-		template.HTMLEscapeString(name) + `</a>`)
-}
 
 // hueBucket picks one of the eight poster tints for a cover-less playlist.
 //

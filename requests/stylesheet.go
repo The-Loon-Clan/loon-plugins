@@ -81,5 +81,12 @@ const requestsCSS = `
             align-items: center;
             justify-content: center;
         }
+        /* The requester's name on a cover card. A card is a narrow column and
+           the name widget never wraps (nowrap is its contract), so a long
+           username would run off the card, where the plain text it replaced
+           broke onto a second line. Here only, the name may break. No
+           overflow clipping: that would cut off a worn effect's halo. */
+        .rq-card-by .user-tag { max-width: 100%; }
+        .rq-card-by .user-tag__link { white-space: normal; overflow-wrap: anywhere; }
 
 `

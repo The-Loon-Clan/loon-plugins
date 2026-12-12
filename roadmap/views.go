@@ -1,7 +1,6 @@
 package roadmap
 
 import (
-	"github.com/the-loon-clan/loon-plugins/pluginapi"
 	"embed"
 	"fmt"
 	"html/template"
@@ -9,6 +8,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
+	"github.com/the-loon-clan/loon/core"
 )
 
 // The seven pages, embedded.
@@ -20,14 +22,11 @@ var pageFS embed.FS
 var pageTmpl *template.Template
 
 func parseTemplates() error {
-	t, err := template.New("roadmap").Funcs(template.FuncMap{
-		// The site's username chip, drawn by the HOST: role colour, any
-		// equipped name effect, the profile link. Asking rather than drawing
-		// our own anchor is what keeps a member's cosmetics from stopping at
-		// this plugin's pages.
-		"userTag": func(name string) template.HTML {
-			return pluginapi.RenderUserTag(fxCore, name)
-		},
+	// Every member's name on these pages is the site's one name widget:
+	// userTag, userTagRole and the rest of pluginapi.UserTagFuncs draw the
+	// role colour, any worn name effect and the profile link exactly as every
+	// other page does. No template here colours a name itself.
+	t, err := template.New("roadmap").Funcs(pluginapi.UserTagFuncs(func() *core.Core { return fxCore })).Funcs(template.FuncMap{
 		"relativeTime": func(v any) string { return deps.RelativeTime(v) },
 		// Exact copies of the host FuncMap entries these pages rendered
 		// with — parity is the lift's contract.
@@ -126,6 +125,16 @@ func (h *Handlers) requireAuthed(c *gin.Context) bool {
 	c.Redirect(302, "/login")
 	c.Abort()
 	return true
+}
+
+// nameHTML draws one member's name with the site's name widget, for the JSON
+// payloads these pages' scripts insert. A script cannot call a template func,
+// and a name assembled in JavaScript would be the one place a member's role
+// colour and worn name effect did not reach — so the chip is drawn here and
+// sent ready, the way comment bodies already travel as body_html. role is a
+// hint the row already carries, or "" to have it looked up.
+func nameHTML(name, role string) template.HTML {
+	return pluginapi.RenderUserTagWith(fxCore, pluginapi.UserTagOptions{Name: name, Role: role})
 }
 
 // sanitizeForum is the seam alias the ported markdown pipeline calls.

@@ -6,6 +6,10 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/the-loon-clan/loon/core"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
 )
 
 // The support pages, owned by the plugin that owns support.
@@ -23,6 +27,10 @@ var pageFS embed.FS
 // would be worse than a missing one.
 var pageTmpl *template.Template
 
+// tagCore is the Core the name widget reads (pluginapi.UserTagFuncs). Set at
+// Provision; nil before that, when the widget still draws a correct chip.
+var tagCore *core.Core
+
 func parseTemplates() {
 	// Only the modern path renders from here. A legacy host renders by
 	// template name out of its own directory, where its own FuncMap already
@@ -30,9 +38,15 @@ func parseTemplates() {
 	if deps == nil || deps.Markdown == nil {
 		return
 	}
-	pageTmpl = template.Must(template.New("tickets").Funcs(template.FuncMap{
-		"markdown": func(s string) template.HTML { return deps.Markdown(s) },
-	}).ParseFS(pageFS, "templates/*.html"))
+	pageTmpl = template.Must(template.New("tickets").
+		// Every author name on these pages is the site's one name widget —
+		// role colour, worn name effect, profile link. The pages used to
+		// colour names themselves (inline role colours, a fixed red for
+		// staff), so a member looked different here than everywhere else.
+		Funcs(pluginapi.UserTagFuncs(func() *core.Core { return tagCore })).
+		Funcs(template.FuncMap{
+			"markdown": func(s string) template.HTML { return deps.Markdown(s) },
+		}).ParseFS(pageFS, "templates/*.html"))
 }
 
 // Editor option sets, named so the two call sites cannot drift apart by

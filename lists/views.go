@@ -7,6 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/the-loon-clan/loon/core"
+
 	"github.com/the-loon-clan/loon-plugins/pluginapi"
 )
 
@@ -24,7 +26,13 @@ import (
 //go:embed templates/*.html
 var pageFS embed.FS
 
-var pageTmpl = template.Must(template.ParseFS(pageFS, "templates/*.html"))
+// The one helper set the markup calls: the site's name widget for every list
+// owner (role colour, worn name effect, profile link). It reads busCore — the
+// Core, set at Provision — at render, so parsing at package init is fine and
+// a nil Core still draws a correct chip.
+var pageTmpl = template.Must(template.New("lists").
+	Funcs(pluginapi.UserTagFuncs(func() *core.Core { return busCore })).
+	ParseFS(pageFS, "templates/*.html"))
 
 // The view models are STRUCTS, deliberately, not the map you would reach for
 // first. A map answers a missing key with the empty value and no error, so

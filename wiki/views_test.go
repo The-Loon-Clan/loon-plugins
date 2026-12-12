@@ -85,6 +85,23 @@ func TestWikiIndexRendersWithItsIcons(t *testing.T) {
 	}
 }
 
+// The author of a recent page is the site's name widget, in its no-link form:
+// each item is already a link to the page, and a profile link inside it would
+// nest anchors.
+func TestWikiRecentAuthorIsThePlainNameWidget(t *testing.T) {
+	topics, _ := topicsAndPosts()
+	got := render1(t, "wiki.html", map[string]any{
+		"Topics": topics, "RecentPosts": []*RecentPost{sampleRecent()},
+	})
+	want := `by <span class="user-tag user-tag--member"><span class="user-tag__link" title="Member">kirisame</span></span>`
+	if !strings.Contains(got, want) {
+		t.Errorf("recent item author is not the plain name widget:\n%s", got)
+	}
+	if strings.Contains(got, `<a class="user-tag__link`) {
+		t.Error("a recent item carries a profile link inside its own link")
+	}
+}
+
 // The same page in its recent-changes mode, which is a different branch.
 func TestWikiRecentOnlyView(t *testing.T) {
 	topics, _ := topicsAndPosts()

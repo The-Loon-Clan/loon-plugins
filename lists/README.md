@@ -86,7 +86,10 @@ still works.
 
 ## Hooks & Callbacks
 - Host hooks SET: (none).
-- Extensions PUBLISHED / CONSUMED: (none).
+- Extensions PUBLISHED: (none).
+- Extensions CONSUMED: `usertag.render.with` / `usertag.render`, through
+  `pluginapi.UserTagFuncs`, for list owners' names. Absent, pluginapi draws the
+  same chip itself.
 
 ## Lifecycle
 - **Provision**: validates `Deps`, registers the thirteen routes. No-op

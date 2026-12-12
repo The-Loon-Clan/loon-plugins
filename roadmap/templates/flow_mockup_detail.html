@@ -68,7 +68,7 @@
                         {{range .Comments}}
                         <div class="mockup-comment">
                             <div class="mockup-comment-meta">
-                                <strong>{{.Username}}</strong>
+                                {{userTag .Username}}
                                 &middot; {{.CreatedAt.Format "Jan 02, 15:04"}}
                             </div>
                             <div>{{.Body}}</div>

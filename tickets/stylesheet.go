@@ -29,7 +29,12 @@ const ticketsCSS = `/* from support_ticket.html */
             max-height: 60vh;
             min-height: 320px;
             overflow-y: auto;
-            padding-right: 0.5rem;
+            /* Room on each side a name sits against. The pane scrolls, so it
+               clips at its padding edge, and a staff name sits flush left, a
+               member's flush right and the last one on the bottom edge: a
+               worn name effect's halo (up to 13px) or motes were cut off
+               there in a hard line. */
+            padding: 0 0.85rem 0.85rem;
         }
 
 /* from admin_tickets.html */

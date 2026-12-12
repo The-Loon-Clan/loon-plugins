@@ -56,7 +56,9 @@ embedded fragments rendered through the host's `RenderPage` seam.
 - Host hooks set: (none).
 - Extensions PUBLISHED: (none — publishing the archive-upsert seam the
   feeds plugin currently gets from host wiring is a noted follow-up).
-- Extensions CONSUMED: (none).
+- Extensions CONSUMED: `usertag.render.with` / `usertag.render`, through
+  `pluginapi.UserTagFuncs`, for owner and news-author names. Absent, pluginapi
+  draws the same chip itself.
 
 ## Lifecycle
 

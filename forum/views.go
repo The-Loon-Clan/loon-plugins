@@ -8,6 +8,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/the-loon-clan/loon/core"
+
 	"github.com/the-loon-clan/loon-plugins/pluginapi"
 )
 
@@ -45,8 +47,8 @@ func parseTemplates() {
 		// plugin fragment does not use. A member with an equipped name effect
 		// saw it everywhere on the site except the place they post.
 		//
-		// Both nil-degrade to "": no cosmetics plugin, no classes, plain names.
-		"nameFX":   func(name string) string { return pluginapi.NameClass(fxCore, name) },
+		// Each nil-degrades to "": no cosmetics plugin, no classes. The NAME
+		// itself is not drawn here any more — see the userTag* pack below.
 		"avatarFX": func(name string) string { return pluginapi.SlotClass(fxCore, pluginapi.SlotAvatar, name) },
 		"profileFX": func(name string) string {
 			return pluginapi.SlotClass(fxCore, pluginapi.SlotProfile, name)
@@ -108,7 +110,26 @@ func parseTemplates() {
 			return *p
 		},
 		"initial": initial,
-	}).ParseFS(pageFS, "templates/*.html"))
+	}).
+		// Every member name on these pages is the ONE name widget —
+		// userTag, userTagPlain, userTagRole, userTagPlainRole, userTagLg —
+		// drawn by the host's renderer when it publishes one, and by
+		// pluginapi's built-in chip of the same markup when it does not.
+		//
+		// The forum used to draw names itself, the worn effect's class plus
+		// role colours of its own, and combined the two its own way, so a
+		// member could look different here from every other page. What a
+		// name looks like is now decided once, by the host's chip rules;
+		// stylesheet.go colours no names.
+		//
+		// Plain inside a whole-row link (a nested <a> is invalid, and the
+		// row is the click target); Role wherever the row already JOINed it,
+		// which saves the renderer a lookup per name.
+		//
+		// fxCore is read on every call, so the pack works before Provision
+		// (nil: the built-in chip) and follows the Core once it is set.
+		Funcs(pluginapi.UserTagFuncs(func() *core.Core { return fxCore })).
+		ParseFS(pageFS, "templates/*.html"))
 }
 
 func derefStr(p *string) string {

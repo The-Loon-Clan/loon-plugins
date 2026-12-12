@@ -139,16 +139,86 @@ func TestInboxThreadSidesOnViewerID(t *testing.T) {
 	render1(t, "inbox.html", data(0))
 }
 
+// Member names are the site's name widget: the plain form inside the inbox
+// rows (each row is a link already), the linked form in the panes. The system
+// label is not a member and stays text — a member who registered "System"
+// must not appear to have sent every automated notice.
+func TestInboxNamesAreTheWidget(t *testing.T) {
+	items := []InboxItem{
+		{Kind: "dm", ID: 7, DisplayName: "them", Member: true},
+		{Kind: "announcement", ID: 3, DisplayName: "System"},
+		{Kind: "announcement", ID: 4, DisplayName: "bob", Member: true},
+	}
+	list := render1(t, "inbox.html", inboxData(map[string]any{"Items": items}))
+	for _, want := range []string{
+		`<span class="user-tag__link" title="Member">them</span>`,
+		`<span class="user-tag__link" title="Member">bob</span>`,
+		`<div class="ib-name">System</div>`,
+	} {
+		if !strings.Contains(list, want) {
+			t.Errorf("inbox list missing %q", want)
+		}
+	}
+	// Every row is an <a>; a profile link inside one would nest anchors.
+	if strings.Contains(list, `<a class="user-tag__link`) {
+		t.Error("an inbox row carries a profile link inside its own link")
+	}
+
+	thread := render1(t, "inbox.html", inboxData(map[string]any{
+		"ActiveThreadID": int64(7), "ActiveCpID": 7, "ActiveCpName": "them",
+		"ActiveMessages": []*DMMessageView{
+			{ID: 2, ThreadID: 7, SenderID: 7, SenderUsername: "them", Body: "hi"},
+		}}))
+	if n := strings.Count(thread, `<a class="user-tag__link" href="/u/them"`); n != 2 {
+		t.Errorf("the thread pane drew the counterparty as a linked name %d times, want 2 (header and message)", n)
+	}
+
+	staff := render1(t, "inbox.html", inboxData(map[string]any{
+		"ActiveMessage": &Announcement{ID: 4, FromName: "bob", Title: "hi", Body: "b"}}))
+	if !strings.Contains(staff, `From <span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/bob"`) {
+		t.Errorf("a staff announcement's sender is not the name widget:\n%s", staff)
+	}
+	system := render1(t, "inbox.html", inboxData(map[string]any{
+		"ActiveMessage": &Announcement{ID: 3, FromName: "System", Title: "hi", Body: "b"}}))
+	if !strings.Contains(system, "From System ·") || strings.Contains(system, "/u/System") {
+		t.Error("the system label was drawn as a member's name")
+	}
+}
+
+func TestAnnouncementFromMember(t *testing.T) {
+	for name, want := range map[string]bool{
+		"bob": true, "System": false, "system": false, " System ": false, "": false, "  ": false,
+	} {
+		if got := (&Announcement{FromName: name}).FromMember(); got != want {
+			t.Errorf("FromMember(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
 func TestAdminMessagesRenders(t *testing.T) {
 	got := render1(t, "admin_messages.html", map[string]any{
-		"Messages": []*Announcement{{ID: 1, FromName: "staff", Title: "hello", Body: "body"}},
-		"Users":    []UserOption{{ID: 7, Username: "them"}},
-		"Total":    1, "Page": 1, "TotalPages": 1,
+		"Messages": []*Announcement{
+			{ID: 1, FromName: "staff", Title: "hello", Body: "body"},
+			{ID: 2, FromName: "System", Title: "limit reached", Body: "body"},
+		},
+		"Users": []UserOption{{ID: 7, Username: "them"}},
+		"Total": 2, "Page": 1, "TotalPages": 1,
 		"CSRFToken":      "test-csrf",
 		"PaginationHTML": template.HTML(`<nav id="pg"></nav>`),
 	})
 	if !strings.Contains(got, `<nav id="pg">`) {
 		t.Error("admin log did not place the host-rendered pager")
+	}
+	// The sender column: a staff sender is the name widget, the system label
+	// is text. The recipient picker's <option> stays text either way.
+	if !strings.Contains(got, `<td><span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/staff"`) {
+		t.Errorf("a staff sender is not the name widget:\n%s", got)
+	}
+	if !strings.Contains(got, "<td>System</td>") {
+		t.Error("the system label was drawn as a member's name")
+	}
+	if !strings.Contains(got, `<option value="user:7">them</option>`) {
+		t.Error("the recipient picker no longer lists the member as text")
 	}
 }
 

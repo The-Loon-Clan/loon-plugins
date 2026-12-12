@@ -59,8 +59,11 @@
                             <span class="{{avatarFX $latestUser}} forum-avatar-fallback" aria-hidden="true">{{initial $latestUser}}</span>
                             <span class="forum-category-latest-copy">
                                 <strong>{{derefStr .LastThreadTitle}}</strong>
+                                {{/* Plain: the whole row is a link. The category
+                                     rollup carries the name only, so the
+                                     renderer looks the role up. */}}
                                 <small>
-                                    {{if $latestUser}}by <span class="forum-latest-user">{{$latestUser}}</span>{{end}}
+                                    {{if $latestUser}}by {{userTagPlain $latestUser}}{{end}}
                                     {{if .LastPostAt}}<span title="{{.LastPostAt.Format "2006-01-02 15:04:05"}}"> &middot; {{relativeTime .LastPostAt}}</span>{{end}}
                                 </small>
                             </span>
@@ -92,6 +95,8 @@
                 <ol class="forum-recent-list">
                     {{range .Activity}}
                     <li>
+                        {{/* Both names in this row are the Plain widget: the
+                             row is one link, to the post. */}}
                         <a href="/community/forums/thread/{{.ThreadID}}#post-{{.PostID}}" class="forum-recent-row">
                             <span class="forum-recent-discussion">
                                 {{if .AvatarPath}}
@@ -101,7 +106,7 @@
                                 {{end}}
                                 <span class="forum-recent-copy">
                                     <strong>{{.ThreadTitle}}</strong>
-                                    <small>Latest reply by <span class="{{nameFX .Username}} role-name role-name-{{or .Role "user"}}">{{.Username}}</span></small>
+                                    <small>Latest reply by {{userTagPlainRole .Username .Role}}</small>
                                 </span>
                             </span>
 
@@ -118,7 +123,7 @@
                             </span>
 
                             <span class="forum-recent-last">
-                                <strong class="{{nameFX .Username}} role-name role-name-{{or .Role "user"}}">{{.Username}}</strong>
+                                {{userTagPlainRole .Username .Role}}
                                 <small title="{{.CreatedAt.Format "2006-01-02 15:04:05"}}">{{relativeTime .CreatedAt}}</small>
                             </span>
                         </a>
@@ -164,7 +169,7 @@
                         {{else}}
                         <span class="{{avatarFX $c.Username}} forum-avatar-fallback">{{initial $c.Username}}</span>
                         {{end}}
-                        <a href="/u/{{$c.Username}}" class="{{nameFX $c.Username}} forum-contrib-name role-name role-name-{{or $c.Role "user"}}">{{$c.Username}}</a>
+                        <span class="forum-contrib-name">{{userTagRole $c.Username $c.Role}}</span>
                         <span class="forum-contrib-badge">{{$c.PostCount}} {{plural $c.PostCount "post"}}</span>
                     </li>
                     {{end}}

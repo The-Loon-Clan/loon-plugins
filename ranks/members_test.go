@@ -130,7 +130,12 @@ func TestGroupsPageShowsAssignedRoster(t *testing.T) {
 	}
 	html := renderPage(t, p)
 	for _, want := range []string{"<code class=\"ms-1\">tracker.access</code>", "nami",
-		`action="/admin/p/groups/add-member"`, `action="/admin/p/groups/remove-member"`} {
+		`action="/admin/p/groups/add-member"`, `action="/admin/p/groups/remove-member"`,
+		// The member is the site's name widget (role looked up through
+		// core.Users, since this roster row carries none); the confirm text and
+		// the remove button's label stay text.
+		`<span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/nami" title="Member">nami</a></span>`,
+		`aria-label="Remove nami from Trackers"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("admin page missing %q", want)
 		}

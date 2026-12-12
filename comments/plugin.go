@@ -93,7 +93,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 		return fmt.Errorf("comments: declaring events: %w", err)
 	}
 
-	tmpl, err := template.New("comments").Funcs(tmplFuncs()).ParseFS(tmplFS, "templates/*.html")
+	tmpl, err := parseTemplates(func() *core.Core { return p.core })
 	if err != nil {
 		return fmt.Errorf("comments: parsing templates: %w", err)
 	}

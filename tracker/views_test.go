@@ -116,6 +116,27 @@ func TestIdlePageExplainsItself(t *testing.T) {
 	}
 }
 
+// A member's name is the site's name widget; a member core.Users could not
+// resolve is their id, which must never be drawn as somebody's name (a "#9"
+// chip would link to /u/%239 and colour a placeholder as a member).
+func TestAdminMembersAreTheNameWidget(t *testing.T) {
+	p := renderFixture(t)
+	out, err := p.exec(adminVM{Now: time.Now(), Members: []memberVM{
+		{Aggregate: &Aggregate{UserID: 7}, Username: "carol", Entitled: true},
+		{Aggregate: &Aggregate{UserID: 9}, Entitled: true},
+	}})
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	html := string(out)
+	if !strings.Contains(html, `<span class="data-table__title"><span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/carol" title="Member">carol</a></span></span>`) {
+		t.Errorf("a resolved member is not the name widget:\n%s", html)
+	}
+	if !strings.Contains(html, `<span class="data-table__title">#9</span>`) {
+		t.Errorf("an unresolved member is not shown by id:\n%s", html)
+	}
+}
+
 // An empty-but-working tracker says what makes a row appear, rather than showing a
 // blank table an operator has to interpret.
 func TestEmptyPageSaysWhatToExpect(t *testing.T) {
@@ -350,7 +371,9 @@ func TestTorrentPageOffersItsActionsAndItsHistory(t *testing.T) {
 		`href="/p/magic?hash=` + hash,     // no hash to type — the whole point
 		`href="/tracker/download/` + hash, // and the .torrent from the same page
 		hash,                              // shown once, for a client that wants it
-		"bob", "alice",
+		// The caster is the site's name widget, not a bare name.
+		`<a class="user-tag__link" href="/u/bob" title="Member">bob</a>`,
+		`<a class="user-tag__link" href="/u/alice" title="Member">alice</a>`,
 		">active<", ">expired<", ">terminated<",
 		"a departed member", // the caster whose account is gone
 	} {

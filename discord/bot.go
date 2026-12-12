@@ -40,6 +40,14 @@ type DiscordBotService struct {
 
 	// reconnectMu serialises admin-triggered reconnects; see reconnect.
 	reconnectMu sync.Mutex
+
+	// ownHooks remembers, per webhook id, whether it is one of this site's
+	// own send paths; see ownWebhook. hooksMu guards it.
+	hooksMu  sync.Mutex
+	ownHooks map[string]bool
+	// webhookLookup replaces the REST read of one webhook in tests. Nil in
+	// production, where discordgo's Session.Webhook answers.
+	webhookLookup func(id string) (*discordgo.Webhook, error)
 }
 
 // SetCreateInvite wires the invite seam so the /invite Discord command can
@@ -1085,9 +1093,17 @@ func (d *DiscordBotService) buildChatMessage(ctx context.Context, s *discordgo.S
 	if displayName == "" {
 		displayName = m.Author.Username
 	}
+	// A webhook names itself: its display name is whatever the sender put in
+	// the payload. So "site" — which the chat page reads as "a member typed
+	// this here, and the name is theirs" — is only for the site's OWN
+	// webhooks. Any other webhook in the guild (an integration, anybody with
+	// Manage Webhooks, a leaked webhook URL) is a Discord voice like any other,
+	// or it could post as any member, staff included, and be drawn as them.
 	source := "discord"
 	if m.WebhookID != "" {
-		source = "site"
+		if d.ownWebhook(ctx, s, m.WebhookID) {
+			source = "site"
+		}
 		displayName = m.Author.Username
 	}
 

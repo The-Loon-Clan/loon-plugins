@@ -92,7 +92,7 @@
                         </td>
                         <td>
                             <a href="/lists/{{.ID}}" style="color:var(--text-primary);font-weight:500;">{{.Name}}</a>
-                            <span style="font-size:0.75rem;color:var(--text-muted);margin-left:4px;">by {{.Username}}</span>
+                            <span style="font-size:0.75rem;color:var(--text-muted);margin-left:4px;">by {{userTag .Username}}</span>
                             {{if .Description}}<div class="text-muted fs-xs">{{.Description}}</div>{{end}}
                         </td>
                         <td style="color:var(--text-muted);font-size:0.85rem;width:80px;vertical-align:middle;">{{.ItemCount}} items</td>

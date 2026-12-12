@@ -126,6 +126,34 @@ func TestPagesRender(t *testing.T) {
 	testRender(t, "playlist_error.html", false, gin.H{"Reason": "notfound"})
 }
 
+// The owner is the site's one username widget: linked on the playlist's own
+// page, and in its no-link form on the index, where the whole card is already
+// a link and a second one inside it would not be valid HTML.
+func TestOwnersAreTheSiteUsernameWidget(t *testing.T) {
+	view := testRender(t, "playlist_view.html", false, gin.H{
+		"Playlist": samplePlaylist(), "Items": nil, "IsOwner": false,
+	})
+	if want := `<span class="meta__item"><span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/curator" title="Member">curator</a></span></span>`; !strings.Contains(view, want) {
+		t.Errorf("the owner is not the site's username chip:\n%s", view)
+	}
+
+	idx := testRender(t, "playlists_index.html", false, gin.H{
+		"Playlists": []*Playlist{samplePlaylist()}, "Total": 1, "PaginationHTML": template.HTML(""),
+	})
+	if want := `by <span class="user-tag user-tag--member"><span class="user-tag__link" title="Member">curator</span></span>`; !strings.Contains(idx, want) {
+		t.Errorf("the index card lacks the no-link chip:\n%s", idx)
+	}
+	start := strings.Index(idx, `<a class="banner-card"`)
+	if start < 0 {
+		t.Fatal("no card rendered")
+	}
+	card := idx[start+2:]
+	card = card[:strings.Index(card, "</a>")]
+	if strings.Contains(card, "<a ") {
+		t.Errorf("a link was nested inside the card's link:\n%s", card)
+	}
+}
+
 // The empty state is what a fresh install shows, and a range over nothing is
 // where a missing {{else}} surfaces.
 func TestPagesRenderEmpty(t *testing.T) {

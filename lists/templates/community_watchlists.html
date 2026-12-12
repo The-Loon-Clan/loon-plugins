@@ -57,9 +57,11 @@
                         </div>
                     </a>
                     <div class="panel__body p-2">
-                        <a href="/u/{{.Username}}" class="wl-creator">
-                            &#9881; {{.Username}}
-                        </a>
+                        {{/* The owner is the site's name widget: it brings the
+                             link and the colour, so the wrapper only lays out. */}}
+                        <div class="wl-creator">
+                            <span aria-hidden="true">&#9881;</span>{{userTag .Username}}
+                        </div>
                         <a href="/lists/{{.ID}}" class="wl-title text-decoration-none" title="{{.Name}}">
                             {{.Name}}
                         </a>

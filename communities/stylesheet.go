@@ -20,6 +20,16 @@ package communities
      #5b8af5 -> #85b4ff   #ec4899 -> #ff8bdc
      #a78bfa -> #c0a4ff   #f87171 -> #ff9595
    Found by loon-demo-site scripts/audit_paint.py. */
+/* Names, 11 Dec 2026. Every member name on these pages is the host's username
+   widget (pluginapi.UserTagFuncs), and the widget's colour contract -- role
+   ink, a worn effect replacing it, tinted effects bringing their own -- lives
+   in the HOST stylesheet. Nothing here may colour a name, so the context rules
+   that did now exclude .user-tag__link: .ct-meta a (blue, out-ranking a host's
+   one-class link rule) and the thread-row byline's a and a:hover (grey, then
+   blue on hover, out-ranking even a two-class one). The dead .ct-post-user
+   name rule is gone. The byline keeps its position/z-index on the widget's
+   link: that is what lifts the name above the row's stretched title link so it
+   stays clickable. */
 const communitiesCSS = `/* from communities_index.html */
         .c-page { padding: 1.4rem 1rem 3rem; }
         /* One card per row: the banner IS the card. The card is a thin frame
@@ -93,7 +103,9 @@ const communitiesCSS = `/* from communities_index.html */
         .ct-header { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem 1.25rem; margin-bottom: 1rem; }
         .ct-header h1 { font-size: 1.45rem; font-weight: 800; margin: 0 0 0.4rem; color: var(--text-primary); }
         .ct-meta { font-size: 0.78rem; color: var(--text-muted); display: flex; gap: 0.7rem; flex-wrap: wrap; }
-        .ct-meta a { color: var(--blue); text-decoration: none; }
+        /* Any link in the meta line except a name: the username widget draws
+           its own colour. */
+        .ct-meta a:not(.user-tag__link) { color: var(--blue); text-decoration: none; }
         .ct-body { font-size: 0.95rem; color: var(--text-primary); margin-top: 0.85rem; line-height: 1.55; }
         .ct-body p { margin: 0 0 0.7rem; }
 
@@ -104,7 +116,6 @@ const communitiesCSS = `/* from communities_index.html */
         .ct-post-head { display: flex; align-items: center; gap: 0.55rem; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.45rem; }
         .ct-avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--bg-elevated); overflow: hidden; flex-shrink: 0; display:inline-flex; align-items:center; justify-content:center; font-weight:700; color:var(--blue); font-size: 0.78rem; }
         .ct-avatar img { width:100%; height:100%; object-fit:cover; }
-        .ct-post-user { color: var(--text-primary); font-weight: 600; text-decoration: none; }
         .ct-post-body { font-size: 0.92rem; color: var(--text-primary); line-height: 1.5; }
         .ct-post-body p { margin: 0 0 0.55rem; }
 
@@ -232,8 +243,13 @@ const communitiesCSS = `/* from communities_index.html */
         .c-thread .t-avatar img { width:100%; height:100%; object-fit:cover; }
         .c-thread .t-body { flex: 1; min-width: 0; }
         .c-thread .t-byline { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.15rem; }
-        .c-thread .t-byline a { position: relative; z-index: 2; color: var(--text-secondary, #9aa4b2); text-decoration: none; font-weight: 600; }
-        .c-thread .t-byline a:hover { color: var(--blue); }
+        /* Every byline link -- the author's name included -- sits above the
+           stretched title link so it stays independently clickable. That is
+           positioning only; the colour rules exclude the username widget,
+           which draws its own ink, weight and hover. */
+        .c-thread .t-byline a { position: relative; z-index: 2; }
+        .c-thread .t-byline a:not(.user-tag__link) { color: var(--text-secondary, #9aa4b2); text-decoration: none; font-weight: 600; }
+        .c-thread .t-byline a:not(.user-tag__link):hover { color: var(--blue); }
         .c-thread a.t-title { display:block; font-size: 1.02rem; font-weight: 700; color: var(--text-primary); margin: 0 0 0.25rem; line-height: 1.3; text-decoration: none; }
         .c-thread:hover a.t-title { color: var(--blue); }
         .c-thread .t-excerpt { font-size: 0.84rem; color: var(--text-muted); line-height: 1.4; margin: 0 0 0.45rem;

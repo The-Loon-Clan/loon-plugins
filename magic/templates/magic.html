@@ -103,7 +103,10 @@
                 <td>{{if .Name}}{{.Name}}{{else}}<code>{{.ShortHash}}&hellip;</code>{{end}}</td>
                 <td>{{if eq .Scope "all"}}Everyone{{else if eq .Scope "self"}}Private{{else}}Member #{{.TargetUserID.Int64}}{{end}}</td>
                 <td><span class="tag{{if lt .DownRatio 1.0}} tag--success{{end}}">{{.UpRatio}}&times; / {{.DownRatio}}&times;</span></td>
-                <td>{{.CasterName}}</td>
+                {{/* The caster is the site's username widget, the chip they
+                     have on every other page; the "member #N" placeholder
+                     names no account and stays plain. */}}
+                <td>{{if .CasterNamed}}{{userTag .CasterName}}{{else}}{{.CasterName}}{{end}}</td>
                 <td>{{if .EndsAt.Valid}}{{.EndsAt.Time.Format "2 Jan 15:04"}}{{end}}</td>
                 <td>{{if eq .Status "Active"}}<span class="tag tag--success">Active</span>{{else if eq .Status "Terminated"}}<span class="tag tag--danger">Terminated</span>{{else}}<span class="tag">Expired</span>{{end}}</td>
                 {{if $admin}}

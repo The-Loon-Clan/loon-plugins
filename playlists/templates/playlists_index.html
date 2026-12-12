@@ -45,7 +45,10 @@
                         {{if not .Public}}<span class="tag">Private</span>{{end}}
                     </span>
                     <span class="banner-card__info">
-                        <span class="banner-card__meta">{{.ItemCount}} release{{if ne .ItemCount 1}}s{{end}}{{if .Username}} &middot; by {{.Username}}{{end}}{{with relativeTime .UpdatedAt}} &middot; {{.}}{{end}}</span>
+                        {{/* The owner is the site's username widget in its
+                             no-link form: the whole card is already a link,
+                             and a link inside a link is not valid HTML. */}}
+                        <span class="banner-card__meta">{{.ItemCount}} release{{if ne .ItemCount 1}}s{{end}}{{if .Username}} &middot; by {{userTagPlain .Username}}{{end}}{{with relativeTime .UpdatedAt}} &middot; {{.}}{{end}}</span>
                         {{if .Description}}<span class="banner-card__desc">{{.Description}}</span>{{end}}
                     </span>
                 </span>

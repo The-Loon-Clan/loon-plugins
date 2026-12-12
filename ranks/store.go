@@ -65,12 +65,14 @@ type Member struct {
 
 // RosterMember is one member of a group, named. Avatar is the host's
 // avatar_path and may be empty, which every caller must treat as "draw the
-// initials" rather than "no member".
+// initials" rather than "no member". Role is user_display's role name, the
+// hint the site's name widget draws with; "" means the widget looks it up.
 type RosterMember struct {
 	GroupID  int
 	UserID   int
 	Username string
 	Avatar   string
+	Role     string
 }
 
 // HistoryEntry is one membership-history row, resolved against the catalog.
@@ -236,9 +238,11 @@ type MemStore struct {
 	members map[[2]int]*Member
 	// usernames is what Roster's join stands for — see SetUsername.
 	usernames map[int]string
-	history   []HistoryEntry
-	nextID    int
-	now       func() time.Time
+	// roles is the join's role column — see SetRole.
+	roles   map[int]string
+	history []HistoryEntry
+	nextID  int
+	now     func() time.Time
 }
 
 func NewMemStore() *MemStore {
@@ -585,6 +589,18 @@ func (m *MemStore) SetUsername(userID int, name string) {
 	m.usernames[userID] = name
 }
 
+// SetRole is SetUsername's companion for user_display's role column, which
+// Roster carries for the name widget. Unset is "", as for a host whose view
+// has no role to give.
+func (m *MemStore) SetRole(userID int, role string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.roles == nil {
+		m.roles = map[int]string{}
+	}
+	m.roles[userID] = role
+}
+
 // Roster mirrors the SQL: live memberships only, ordered by username, and a
 // member the join could not name is DROPPED rather than listed blank — a
 // deleted account leaves its membership row behind, and an empty tile linking
@@ -609,7 +625,8 @@ func (m *MemStore) Roster(_ context.Context, groupIDs []int) ([]RosterMember, er
 		if name == "" {
 			continue
 		}
-		out = append(out, RosterMember{GroupID: mem.GroupID, UserID: mem.UserID, Username: name})
+		out = append(out, RosterMember{GroupID: mem.GroupID, UserID: mem.UserID, Username: name,
+			Role: m.roles[mem.UserID]})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Username != out[j].Username {

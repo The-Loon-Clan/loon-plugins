@@ -17,14 +17,14 @@ const listsCSS = `/* from community_watchlists.html */
            overlay since lists aren't single-NZB rows. */
         .wl-card { box-shadow: 0 2px 6px rgba(0,0,0,0.45); }
         .wl-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.55); }
+        /* The owner line. The name inside is the site's name widget, which
+           owns its colour and link; this colours only the gear. */
         .wl-creator {
             display: flex; align-items: center; gap: 4px;
             font-size: 0.78rem; font-weight: 600;
-            color: var(--bs-info);
-            text-decoration: none;
+            color: var(--text-muted);
             margin-bottom: 4px;
         }
-        .wl-creator:hover { color: var(--bs-primary); }
         .wl-title {
             font-size: 0.92rem; font-weight: 600; color: var(--text-primary);
             line-height: 1.25; overflow: hidden;
@@ -98,12 +98,12 @@ const listsCSS = `/* from community_watchlists.html */
             text-shadow: 0 2px 8px rgba(0,0,0,0.7);
             margin-bottom: 0.4rem;
         }
+        /* Same arrangement as .wl-creator: the name widget brings the colour,
+           this is the gear, in the banner's own muted white. */
         .list-banner-creator {
             display: inline-flex; align-items: center; gap: 5px;
-            color: var(--bs-info); font-weight: 600; font-size: 0.92rem;
-            text-decoration: none;
+            color: rgba(255,255,255,0.7); font-weight: 600; font-size: 0.92rem;
         }
-        .list-banner-creator:hover { color: var(--bs-primary); }
         .list-banner-desc {
             color: rgba(255,255,255,0.88);
             font-size: 0.92rem; line-height: 1.5;

@@ -108,37 +108,20 @@ const forumCSS = `/* from community_new_thread.html */
 }
 .forum-avatar-lg { width: 2.2rem; height: 2.2rem; font-size: 0.85rem; }
 
-/* role-name-<role> is built by concatenation in the markup, so the base class
-   sets the shape and each suffix only sets a colour. */
-/* The colour is SPLIT out and guarded; the weight and the underline are not.
-   .role-name sets a colour too, and it is one class like .fx-glow-* — so
-   guarding only the role variants left this one still overriding an equipped
-   effect. It was the reason a name showed the effect's text-shadow in the
-   effect's colour-less form: the glow was there and the colour was the
-   theme's. */
-.role-name { font-weight: 600; text-decoration: none; }
-.role-name:not([class*="fx-"]) { color: var(--text, #e7e9ee); }
-.role-name:hover { text-decoration: underline; }
-/* :not([class*="fx-"]) on every role colour, and it is load-bearing rather
-   than decorative.
+/* Member NAMES are not styled here. Every one of them is the shared name
+   widget (pluginapi.UserTagFuncs: .user-tag around .user-tag__link), and what
+   a name looks like -- the role's colour, a worn name effect replacing it,
+   banned and disabled members struck through -- is decided once, by the host
+   stylesheet that defines the widget.
 
-   .fx-glow-ice and .role-name-member are both a single class, so neither wins
-   on specificity and the LATER stylesheet takes it. This one is always later:
-   a plugin fragment's CSS is hoisted into the head after the host's. So a
-   member wearing a name effect got its text-shadow and the role's colour, and
-   the effect read as not applied.
+   This sheet used to carry its own copy of that decision (.role-name-*, with
+   :not([class*="fx-"]) guards), and the copy disagreed with the host's: an
+   untinted effect left the name in whatever colour its container had, and a
+   banned member looked like anybody else. A second copy is how a member came
+   to look different on the forum from every other page, so there is none.
+   Only layout is left: the two narrow columns below that seat the widget.
 
-   The host has the opposite order — .fx-glow-* sits below .user-tag__link in
-   components.css and wins there — so without this the same member is drawn two
-   different ways on two pages. Excluding the fx case here is what makes the
-   forum agree with the rest of the site: an equipped effect REPLACES the role
-   colour, everywhere. */
-.role-name-admin:not([class*="fx-"]) { color: var(--user-tag-admin-fg, var(--danger, #e5484d)); }
-.role-name-mod:not([class*="fx-"]) { color: var(--user-tag-mod-fg, var(--success, #46a758)); }
-.role-name-contributor:not([class*="fx-"]) { color: var(--user-tag-contributor-fg, var(--info, #3b9eff)); }
-.role-name-user:not([class*="fx-"]),
-.role-name-member:not([class*="fx-"]) { color: var(--user-tag-member-fg, var(--text, #e7e9ee)); }
-.forum-latest-user { font-weight: 600; color: var(--text, #e7e9ee); }
+   The role PILL beside a post's author is not a name, and stays the forum's. */
 
 .role-badge {
     display: inline-block;
@@ -371,11 +354,36 @@ const forumCSS = `/* from community_new_thread.html */
     text-align: center;
     color: var(--text-muted, #8b90a0);
 }
+/* The name cell. Not overflow:hidden, which it was: that clipped a name
+   effect's halo and motes, which draw outside the glyphs. Nor an ellipsis --
+   the widget is one inline-flex box, so text-overflow would swap the WHOLE
+   name for "...". A name too long for the rail wraps instead (below). */
 .forum-contrib-name {
+    min-width: 0;
     font-size: 0.85rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+}
+/* The two narrow columns a name has to fit: the rail's name cell, and the
+   post card's author column (11rem). The widget never wraps by itself; here a
+   name longer than the cell breaks onto a second line rather than overflowing
+   it -- into the post-count badge, or past the card's clipped edge. A name
+   that fits never breaks. Layout only: colour and effect stay the widget's.
+
+   Balanced, so a break never strands a letter or two on the second line: a
+   name a little too long splits into two even halves, not 18 letters and 1.
+   That takes word-break: break-all, not overflow-wrap: anywhere. A username
+   is one long word, and the breaks overflow-wrap makes inside a word are
+   emergency breaks, which text-wrap: balance does not even out (Chrome leaves
+   them greedy); break-all makes every gap an ordinary break opportunity,
+   which it does. */
+.forum-contrib-name .user-tag,
+.forum-post-author-name .user-tag { max-width: 100%; }
+.forum-contrib-name .user-tag,
+.forum-contrib-name .user-tag__link,
+.forum-post-author-name .user-tag,
+.forum-post-author-name .user-tag__link {
+    white-space: normal;
+    word-break: break-all;
+    text-wrap: balance;
 }
 .forum-contrib-badge { font-size: 0.7rem; color: var(--text-muted, #8b90a0); white-space: nowrap; }
 
@@ -459,7 +467,9 @@ const forumCSS = `/* from community_new_thread.html */
 .forum-thread-replies strong { font-size: 0.95rem; }
 .forum-thread-replies small { font-size: 0.65rem; color: var(--text-muted, #8b90a0); }
 .forum-thread-last { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-size: 0.78rem; }
-.forum-thread-last span { display: flex; flex-direction: column; min-width: 0; gap: 0.05rem; }
+/* "> span": the avatar and the name/time column. A descendant selector also
+   reached the spans INSIDE the name widget and made them flex columns. */
+.forum-thread-last > span { display: flex; flex-direction: column; min-width: 0; gap: 0.05rem; }
 .forum-thread-last small { font-size: 0.7rem; color: var(--text-muted, #8b90a0); }
 
 .forum-thread-footer {
@@ -593,7 +603,17 @@ const forumCSS = `/* from community_new_thread.html */
     line-height: 1;
 }
 .forum-post-author-avatar > img { background: none; }
-.forum-post-author-name { font-size: 0.88rem; }
+/* The heading-sized name widget's seat in the author column. The widget's
+   heading size (user-tag--lg, 1.05rem) does not fit this column: at that size
+   ordinary 17-20 character names broke onto a second line. Here it is drawn
+   at the size this column's name had before it was the widget, in the
+   widget's heading weight, which keeps names of up to about 21 characters on
+   one line; a longer one splits evenly (see the rail's name cell above).
+   max-width keeps it inside the column. In the narrow layout the column
+   becomes a wrapping row (below), so a long name moves the items after it to
+   the next line instead of being squeezed or pushing them out of the card. */
+.forum-post-author-name { max-width: 100%; }
+.forum-post-author-name .user-tag--lg { font-size: 0.88rem; }
 /* Their own words. Smaller and quieter than the name above it, and italic
    so it reads as a phrase rather than as another label — the badges under
    it are the site's vocabulary and this is not. Wraps, because a title is
@@ -859,13 +879,24 @@ const forumCSS = `/* from community_new_thread.html */
     .forum-thread-last { display: none; }
     .forum-post-card,
     .post-card { grid-template-columns: minmax(0, 1fr); }
+    /* The author column becomes one row: presence, avatar, name, icons, role,
+       title, stats. It WRAPS. Unwrapped, every item shrank to share one
+       line, so a longer name pushed the Joined/Posts values past the card's
+       clipped edge, a worn title was squeezed to one letter per line, and
+       the icon row was stacked vertically. Wrapped, whatever does not fit
+       moves to the next line at its own width. */
     .forum-post-author {
         flex-direction: row;
+        flex-wrap: wrap;
         justify-content: flex-start;
         border-right: 0;
         border-bottom: 1px solid var(--border, #2a2c36);
         text-align: left;
     }
+    /* The icon row's full width and its two rules divide a COLUMN into
+       sections. In the row they would give the icons a line of their own;
+       here they sit in the row like the role pill beside them. */
+    .forum-post-author-icons { width: auto; margin: 0; padding: 0; border: 0; }
     .forum-post-author-avatar .forum-avatar,
     .forum-post-author-avatar .forum-avatar-fallback { width: 2rem; height: 2rem; font-size: 0.8rem; }
 }

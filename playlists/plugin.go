@@ -56,16 +56,16 @@ type Deps struct {
 	// pager changes.
 	RenderPagination func(page, pageSize, totalItems int, baseURL string) template.HTML
 
-	// RenderUserTag is the site's own username chip — role colour, name
-	// effects, profile link — as finished HTML.
+	// RenderUserTag is no longer called, and is kept only so a host that sets
+	// it still compiles. A host draws this plugin's names by publishing its
+	// renderer under pluginapi.UserTagWithName (or pluginapi.UserTagName),
+	// the same as for every other plugin.
 	//
-	// The markup used to call the host partial {{template "user-tag"}}
-	// directly, which worked only because the host parsed its chrome and every
-	// plugin template into one flat namespace. A plugin's own set has no such
-	// reach, and should not: what a username LOOKS like is the host's.
-	//
-	// Optional. A host that leaves it nil gets a plain link to the profile —
-	// the information without the decoration.
+	// It was this plugin's private way to ask for the site's username chip.
+	// Names are now drawn through pluginapi.UserTagFuncs, the one widget every
+	// plugin shares, which reaches the host's renderer through the Core and
+	// passes what this callback could not: the member's role, and a no-link
+	// form for a name that sits inside a link already.
 	RenderUserTag func(name string) template.HTML
 
 	// RelativeTime is the site's time wording ("2 hours ago"). Passed rather
@@ -135,7 +135,8 @@ func (p *Plugin) Provision(c *core.Core) error {
 	}
 	// Parsed here, not at package init: RelativeTime is a Deps function.
 	// Forgetting this leaves pageTmpl nil and panics on the first page view
-	// rather than failing at boot.
+	// rather than failing at boot. tagCore is the username widget's handle.
+	tagCore = c
 	if err := parseTemplates(); err != nil {
 		return fmt.Errorf("playlists: parse templates: %w", err)
 	}

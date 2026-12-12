@@ -102,7 +102,9 @@ only the author is paid.
 ## Hooks & callbacks
 
 - **Consumes:** `csrf.token`, `core.Users`, `core.Points`, `core.WidgetItem`,
-  and `pluginapi.NameClass` for an author's cosmetic name effect.
+  and `pluginapi.UserTagFuncs`: every author is the site's one username widget
+  (role colour, any worn name effect, profile link), drawn by the host where
+  it publishes a renderer. The widget colours no name itself.
 - **Publishes:** nothing. A comment count belongs on a listing row and would be
   the obvious first contract here.
 - **Widget:** `comments`, region `release-main`.

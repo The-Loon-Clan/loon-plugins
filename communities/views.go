@@ -1,7 +1,6 @@
 package communities
 
 import (
-	"github.com/the-loon-clan/loon-plugins/pluginapi"
 	"embed"
 	"fmt"
 	"html/template"
@@ -10,6 +9,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
+	"github.com/the-loon-clan/loon/core"
 )
 
 // The seven /c/* pages, owned by the plugin that owns communities.
@@ -32,16 +34,9 @@ var pageFS embed.FS
 var pageTmpl *template.Template
 
 func parseTemplates() error {
-	t, err := template.New("communities").Funcs(template.FuncMap{
+	funcs := template.FuncMap{
 		// The one seam-bound function: the site's time wording.
 		"relativeTime": func(v any) string { return deps.RelativeTime(v) },
-		// The site's username chip, drawn by the HOST: role colour, any
-		// equipped name effect, the profile link. Asking rather than
-		// reproducing is the whole point — a plugin that draws its own
-		// anchor is a plugin where a member's cosmetics stop.
-		"userTag": func(name string) template.HTML {
-			return pluginapi.RenderUserTag(fxCore, name)
-		},
 		// The rest are copies of the host FuncMap entries these pages
 		// rendered with — parity is the lift's contract. They are pure, so
 		// the two copies cannot drift toward a silently wrong answer the way
@@ -49,7 +44,20 @@ func parseTemplates() error {
 		"initial":     initialRune,
 		"wikiExcerpt": communityExcerpt,
 		"add":         func(a, b int) int { return a + b },
-	}).ParseFS(pageFS, "templates/*.html")
+	}
+	// Every member name on these pages is the site's one username widget —
+	// userTag, userTagPlain, userTagRole, userTagPlainRole, userTagLg — drawn
+	// by the HOST: role colour, any worn name effect, the profile link. Asking
+	// rather than reproducing is the whole point: a plugin that draws its own
+	// anchor is a plugin where a member's cosmetics stop. The colour is the
+	// host stylesheet's, so nothing in stylesheet.go may colour a name.
+	//
+	// The getter reads fxCore on every call, so a render before Provision (or
+	// a test with no Core) still gets a correct chip from pluginapi's fallback.
+	for name, fn := range pluginapi.UserTagFuncs(func() *core.Core { return fxCore }) {
+		funcs[name] = fn
+	}
+	t, err := template.New("communities").Funcs(funcs).ParseFS(pageFS, "templates/*.html")
 	if err != nil {
 		return fmt.Errorf("communities: parse templates: %w", err)
 	}

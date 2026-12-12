@@ -27,7 +27,7 @@
                     </div>
                     <h1 id="forum-thread-title">{{.Thread.Title}}</h1>
                     <div class="forum-thread-meta">
-                        <span>Started by <a href="/u/{{.Thread.Username}}" class="{{nameFX .Thread.Username}} role-name role-name-{{or .Thread.Role "user"}}">{{.Thread.Username}}</a></span>
+                        <span>Started by {{userTagRole .Thread.Username .Thread.Role}}</span>
                         <span aria-hidden="true">&middot;</span>
                         <span title="{{.Thread.CreatedAt.Format "2006-01-02 15:04:05"}}">{{relativeTime .Thread.CreatedAt}}</span>
                         {{if or (not .IsRecruitment) .CanSeeAllReplies}}
@@ -121,7 +121,10 @@
                         <span class="{{avatarFX .Username}}">{{initial .Username}}</span>
                         {{end}}
                     </a>
-                    <a class="{{nameFX .Username}} forum-post-author-name role-name role-name-{{or .UserRole "user"}}" href="/u/{{.Username}}">{{.Username}}</a>
+                    {{/* The heading-sized name widget. The wrapper only lays it
+                         out in this narrow column; the colour, the effect and
+                         the link are the widget's. */}}
+                    <span class="forum-post-author-name">{{userTagLg .Username .UserRole}}</span>
                     {{/* The member card (operator, 2026-12-11): avatar, name,
                          a row of boxed icons (the donor star, the original
                          poster mark), then the role and rank, then the title.
@@ -137,8 +140,9 @@
                     {{/* The mod branch was missing, so a moderator fell to the
                          default and was labelled "Member" -- worse than no badge,
                          because it presents a staff reply as an ordinary member's.
-                         The username was already coloured for mods (.role-name-mod
-                         has existed all along), so only the badge disagreed. */}}
+                         The username was already coloured for mods, so only the
+                         badge disagreed. This pill is the forum's own and is not
+                         a name: the name above is the shared widget. */}}
                     <div class="forum-post-author-role">
                     {{if eq .UserRole "admin"}}<span class="role-badge role-admin">Admin</span>
                     {{else if eq .UserRole "mod"}}<span class="role-badge role-mod">Mod</span>
@@ -179,8 +183,11 @@
                     {{if .QuotedPostID}}
                         {{if .QuotedUsername}}
                         <div class="post-quote">
+                            {{/* Plain: the label is already a link, to the quoted
+                                 post. The row carries no role for the quoted
+                                 author, so the renderer looks it up. */}}
                             <span class="quote-label">
-                                <a href="#post-{{deref64 .QuotedPostID}}">In reply to {{derefStr .QuotedUsername}}</a>
+                                <a href="#post-{{deref64 .QuotedPostID}}">In reply to {{userTagPlain (derefStr .QuotedUsername)}}</a>
                             </span>
                             <div class="quote-body">{{.QuotedHTML}}</div>
                         </div>
@@ -231,6 +238,13 @@
                                     data-post-id="{{.ID}}" data-username="{{.Username}}" data-excerpt="{{.Body}}">
                                 <svg class="icon" aria-hidden="true"><use href="#comment"></use></svg> Quote
                             </button>
+                            {{/* The reply preview names this author with the name
+                                 widget, and a script cannot call a template
+                                 function -- so the chip is rendered here, inert,
+                                 and the Quote handler clones it. Plain: the
+                                 preview sits above a half-written reply, and a
+                                 click on the name must not leave the page. */}}
+                            <template id="quote-user-{{.ID}}">{{userTagPlainRole .Username .UserRole}}</template>
                             {{end}}
                             {{if eq .UserID $.CurrentUserID}}
                             <button type="button" class="forum-post-action" onclick="startEdit({{.ID}})"><svg class="icon" aria-hidden="true"><use href="#settings"></use></svg> Edit</button>
@@ -314,6 +328,16 @@ function clearQuote(){
     document.getElementById('reply-quoted-id').value = '';
     document.getElementById('reply-quote-preview').classList.remove('active');
 }
+// The quoted author as the name widget draws them: a copy of the chip the
+// page rendered beside that post's Quote button. The bare name is only the
+// fallback for a button that has none.
+function setQuoteUser(id, user){
+    var slot = document.getElementById('reply-quote-user');
+    var chip = document.getElementById('quote-user-' + id);
+    slot.textContent = '';
+    if (chip && chip.content) slot.appendChild(chip.content.cloneNode(true));
+    else slot.textContent = user;
+}
 document.querySelectorAll('.quote-trigger').forEach(function(btn){
     btn.addEventListener('click', function(){
         var id = this.dataset.postId;
@@ -321,7 +345,7 @@ document.querySelectorAll('.quote-trigger').forEach(function(btn){
         var excerpt = (this.dataset.excerpt || '').trim();
         if (excerpt.length > 140) excerpt = excerpt.slice(0, 140) + '…';
         document.getElementById('reply-quoted-id').value = id;
-        document.getElementById('reply-quote-user').textContent = user;
+        setQuoteUser(id, user);
         document.getElementById('reply-quote-text').textContent = excerpt;
         document.getElementById('reply-quote-preview').classList.add('active');
         var ta = document.getElementById('reply-textarea');

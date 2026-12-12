@@ -11,7 +11,7 @@
                     {{range .Lists}}
                     <tr>
                         <td><a href="/lists/{{.ID}}" style="color:var(--text-primary);font-weight:500;">{{.Name}}</a>
-                            <div class="text-muted fs-xs">by {{.Username}}</div>
+                            <div class="text-muted fs-xs">by {{userTag .Username}}</div>
                         </td>
                         <td style="color:var(--text-muted);font-size:0.85rem;width:80px;">{{.ItemCount}} items</td>
                     </tr>

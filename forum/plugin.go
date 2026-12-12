@@ -65,12 +65,13 @@ type Deps struct {
 
 var deps Deps
 
-// fxCore is the Core, kept for the cosmetics helpers in views.go.
+// fxCore is the Core, kept for the template functions in views.go: the
+// cosmetics helpers (pluginapi.SlotClass, MemberTitle, ...) and the name
+// widget (pluginapi.UserTagFuncs).
 //
-// pluginapi.NameClass and SlotClass need it, and they are called from a
-// TEMPLATE function, which has no other way to reach it. Nil until
-// Provision, which is fine: the helpers answer "" for a nil Core and a
-// member simply draws plain.
+// They are called from TEMPLATE functions, which have no other way to reach
+// it. Nil until Provision, which is fine: the cosmetics helpers answer "" for
+// a nil Core, and a name draws as pluginapi's built-in member chip.
 var fxCore *core.Core
 
 // SetDeps installs the host seams. Call from main() before core.Boot.

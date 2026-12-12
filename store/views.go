@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
 )
 
 // The store's three pages, owned by the plugin that owns the store.
@@ -52,6 +54,12 @@ var pageTmpl = template.Must(template.New("store").Funcs(template.FuncMap{
 	"rarities":    func() []Rarity { return Rarities },
 	"rarityLabel": rarityLabel,
 	"perks":       Perks,
+	// nameChip is a member's name as the site's name widget draws it, wearing
+	// the effect class given: a name preview is "your name, with THIS".
+	// Unlinked, because every card it appears on is a link already.
+	"nameChip": func(name, role, fxClass string) template.HTML {
+		return pluginapi.BuildUserTag(pluginapi.UserTagOptions{Name: name, Plain: true}, role, fxClass)
+	},
 }).ParseFS(pageFS, "templates/*.html"))
 
 // page renders one fragment and hands it to the host for chrome.

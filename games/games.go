@@ -80,13 +80,22 @@ func (p *Plugin) Provision(c *core.Core) error {
 	}
 	p.st = NewPGStore(db.DB())
 
-	t, err := template.ParseFS(tmplFS, "templates/*.html")
+	t, err := parseTemplates(func() *core.Core { return p.core })
 	if err != nil {
 		return fmt.Errorf("games: templates: %w", err)
 	}
 	p.tmpl = t
 
 	return p.registerViews(c)
+}
+
+// parseTemplates builds the plugin's template set with the site's username
+// widget (pluginapi.UserTagFuncs) in it, so a member's name here is the chip
+// it is on every other page. getCore is read on every call, so a render with
+// no Core still gets a correct chip from pluginapi's fallback.
+func parseTemplates(getCore func() *core.Core) (*template.Template, error) {
+	return template.New("games").Funcs(pluginapi.UserTagFuncs(getCore)).
+		ParseFS(tmplFS, "templates/*.html")
 }
 
 // Start looks up the sibling capabilities. In Start rather than Provision —

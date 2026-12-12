@@ -22,9 +22,9 @@
                         {{.List.Name}}
                         {{if .List.Public}}<span class="tag ms-2" style="background:var(--bs-info);font-size:0.55rem;vertical-align:middle;">PUBLIC</span>{{end}}
                     </h1>
-                    <a href="/u/{{.List.Username}}" class="list-banner-creator">
-                        &#9881; {{.List.Username}}
-                    </a>
+                    <span class="list-banner-creator">
+                        <span aria-hidden="true">&#9881;</span>{{userTag .List.Username}}
+                    </span>
                     {{if .List.Description}}
                     <div class="list-banner-desc">{{.List.Description}}</div>
                     {{end}}

@@ -91,6 +91,9 @@ const storeCSS = `
    the letters while they move, and a box that hid its overflow cut them off.
    The card itself clips at its own border, so a very long name stops there. */
 .shop-art--name .fx-preview { font-size: 1.65rem; display: block; max-width: 100%; white-space: nowrap; overflow: visible; }
+/* The name in a preview is the host's name widget, which owns its colour and
+   effect; the card only keeps the sample's heavier weight. */
+.shop-art--name .fx-preview .user-tag .user-tag__link { font-weight: 700; }
 .shop-art--ground { width: 100%; }
 .shop-art--ground .fx-ground { padding: 1.4rem .75rem; text-align: center; }
 

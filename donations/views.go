@@ -8,6 +8,10 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/the-loon-clan/loon/core"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
 )
 
 // The two donation pages, owned by the plugin that owns donations.
@@ -26,8 +30,15 @@ var pageFS embed.FS
 // these templates by name.
 var pageTmpl *template.Template
 
+// tagCore is the Core the name widget reads (pluginapi.UserTagFuncs). Set at
+// Provision; nil before that, when the widget still draws a correct chip.
+var tagCore *core.Core
+
 func parseTemplates() error {
-	t, err := template.New("donations").Funcs(template.FuncMap{
+	// A donor's name is the site's name widget (role colour, worn name effect,
+	// profile link), the same as on every other page.
+	names := pluginapi.UserTagFuncs(func() *core.Core { return tagCore })
+	t, err := template.New("donations").Funcs(names).Funcs(template.FuncMap{
 		// The one seam-bound function: the site's time wording.
 		"relativeTime": func(v any) string { return deps.RelativeTime(v) },
 		// What this deployment calls itself. A function rather than a view-model

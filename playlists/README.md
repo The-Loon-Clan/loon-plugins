@@ -76,7 +76,7 @@ can see what they lost. Templates must handle a nil `Release`.
 | `CSRFToken(c)` | yes | Only the middleware that mints it can answer. Injected once in `render()`, so no call site can forget it and ship a form that 403s. |
 | `RenderPagination(...)` | yes | The site's pager as finished HTML. The index used to build its own `<nav>` from a view model — six fields where one seam does. |
 | `RelativeTime(v)` | yes | The site's time wording. |
-| `RenderUserTag(name)` | no | The site's username chip — role colour, name effects, profile link. Without it the owner is a plain link to their profile. |
+| `RenderUserTag(name)` | no | **No longer called**; kept so a host that sets it still compiles. Owner names are the site's one username widget, `pluginapi.UserTagFuncs` (role colour, any worn name effect, profile link; the no-link form on the index card, which is itself a link), drawn by whatever renderer the host publishes under `pluginapi.UserTagWithName` / `UserTagName`. |
 | `PageOffset(page, size)` | yes | The host's paging arithmetic: it shapes the query, not the markup. |
 | `LookupReleases(ctx, ids)` | yes | Resolves release ids to something renderable, in ONE call for a whole page. Ids the host does not return stay nil. `Provision` refuses to start without it — a playlist that cannot resolve its releases has nothing to show. |
 | `LookupUsername(ctx, id)` | no | Owner display name. Without it the owner shows as a bare id: ugly, not wrong. |

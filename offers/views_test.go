@@ -165,6 +165,13 @@ func TestAdminOffersPageRenders(t *testing.T) {
 			t.Errorf("admin offers page missing %q", want)
 		}
 	}
+	// Requester, claimer and the leaderboard are pluginapi's name widget.
+	if n := strings.Count(got, `<a class="user-tag__link" href="/u/kirisame" title="Member">kirisame</a>`); n != 2 {
+		t.Errorf("kirisame drawn as the name widget %d times, want 2 (requester, top deliverer)", n)
+	}
+	if !strings.Contains(got, `<a class="user-tag__link" href="/u/shigure" title="Member">shigure</a>`) {
+		t.Error("the claimer is not the name widget")
+	}
 }
 
 // admin_trackers exercises the self-defined admin_tracker_form partial and the
@@ -218,7 +225,11 @@ func TestOfferDetailPageRendersEveryRequestState(t *testing.T) {
 		"RequestLive": true, "Delivered": false,
 		"Health": "", "CanReRequest": false,
 	})
-	for _, want := range []string{"Join this request", "250 pts staked", "kirisame"} {
+	for _, want := range []string{"Join this request", "250 pts staked", "kirisame",
+		// The backers are the site's name widget, not bare names.
+		`<span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/kirisame" title="Member">kirisame</a></span> (250 pts)`,
+		`, <span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/shigure" title="Member">shigure</a></span>`,
+	} {
 		if !strings.Contains(live, want) {
 			t.Errorf("live state missing %q", want)
 		}

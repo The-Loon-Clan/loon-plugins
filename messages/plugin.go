@@ -135,6 +135,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 	// Parsed here, not at package init: markdown and relativeTime are Deps
 	// functions. Forgetting this call leaves pageTmpl nil and panics on the
 	// first page view rather than failing at boot.
+	tagCore = c
 	parseTemplates()
 	// Default the store to Postgres over the host's handle, the same way the
 	// forum plugin does. A host that has the schema (see schema.sql) wires

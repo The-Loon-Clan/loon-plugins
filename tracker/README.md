@@ -176,7 +176,10 @@ not there is indistinguishable from one that is broken.
   is one torrent, not two. The file **list** is real either way when the caller
   passes one.
 
-- Extensions CONSUMED (`Core.Lookup`): **(none)** — the entitlement is read
+- Extensions CONSUMED (`Core.Lookup`): `usertag.render.with` /
+  `usertag.render`, through `pluginapi.UserTagFuncs`, for member names on the
+  admin page and the promotion casters (absent, pluginapi draws the same chip
+  itself). Otherwise **(none)** — the entitlement is read
   through `core.Entitlements`, not a plugin capability.
 - Views registered: one `SlotAdminPage` (`tracker`, `RoleAdmin`, nav group
   "Operations").

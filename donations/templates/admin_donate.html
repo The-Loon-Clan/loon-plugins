@@ -536,7 +536,10 @@
                                         <td>{{.Asset}}</td>
                                         <td class="text-end">${{printf "%.2f" .AmountUSD}}</td>
                                         <td>
-                                            {{if .DonorUserID}}{{index $.Usernames (deref .DonorUserID)}}{{end}}
+                                            {{/* The account, as the name widget; DonorLabel is
+                                                 the free label the donor chose, not a username,
+                                                 so it stays text. */}}
+                                            {{if .DonorUserID}}{{with index $.Usernames (deref .DonorUserID)}}{{userTag .}}{{end}}{{end}}
                                             {{if .DonorLabel}}<br><span class="text-muted">{{.DonorLabel}}</span>{{end}}
                                         </td>
                                         <td class="text-muted">{{.Note}}</td>

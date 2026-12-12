@@ -19,11 +19,13 @@
             {{range .Comments}}
             <li class="comment{{if .Deleted}} comment--removed{{end}}" id="comment-{{.ID}}">
                 <div class="comment__head">
-                    {{/* The author's name effect, if they wear one — this
-                         widget draws its own name markup rather than calling
-                         the host's user-tag, so it applies the class itself.
-                         See AuthorFX in views.go. */}}
-                    <strong class="comment__author{{if .AuthorFX}} {{.AuthorFX}}{{end}}">{{.Author}}</strong>
+                    {{/* The author is the site's one username widget: role
+                         colour, any name effect they wear, the link to their
+                         profile, the same as on every other page. This widget
+                         colours no name itself. The placeholder for a name
+                         that could not be resolved is not a member's name and
+                         stays plain. */}}
+                    {{if .Named}}<span class="comment__author">{{userTag .Author}}</span>{{else}}<strong class="comment__author">{{.Author}}</strong>{{end}}
                     <span class="comment__when" title="{{.When.Format "2 Jan 2006 15:04"}}">{{ago .When}}</span>
                     {{/* Said out loud. A comment that changed after people
                          replied to it is a different comment, and hiding that

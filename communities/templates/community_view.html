@@ -97,7 +97,7 @@
                         </span>
                         <div class="t-body">
                             <div class="t-byline">
-                                by {{userTag .Username}} · {{relativeTime .CreatedAt}}
+                                by {{userTagRole .Username .UserRole}} · {{relativeTime .CreatedAt}}
                             </div>
                             <a class="t-title stretched-link" href="/c/{{.CommunitySlug}}/thread/{{.ID}}">
                                 {{if .Pinned}}<span class="badge-pinned">Pinned</span>{{end}}
@@ -166,16 +166,19 @@
 
                 <div class="c-side-card">
                     <h2>Moderators</h2>
+                    {{/* Each card is already the link, so the name is the
+                         widget's Plain form: an <a> inside an <a> splits the
+                         DOM. Owner/Mod is the community role, not the name. */}}
                     <div class="c-mod-list">
                         <a class="c-mod" href="/u/{{.Community.OwnerUsername}}">
                             <span class="m-avatar">{{if .Community.OwnerAvatarPath}}<img src="{{.Community.OwnerAvatarPath}}" alt="">{{else}}{{initial .Community.OwnerUsername}}{{end}}</span>
-                            <span>{{.Community.OwnerUsername}}</span>
+                            {{userTagPlain .Community.OwnerUsername}}
                             <span class="m-role ms-auto">Owner</span>
                         </a>
                         {{range .Mods}}
                         <a class="c-mod" href="/u/{{.Username}}">
                             <span class="m-avatar">{{if .AvatarPath}}<img src="{{.AvatarPath}}" alt="">{{else}}{{initial .Username}}{{end}}</span>
-                            <span>{{.Username}}</span>
+                            {{userTagPlainRole .Username .Role}}
                             <span class="m-role ms-auto">Mod</span>
                         </a>
                         {{end}}

@@ -108,7 +108,7 @@ func (p *Plugin) Provision(c *core.Core) error {
 		return fmt.Errorf("mediainfo: declaring events: %w", err)
 	}
 
-	tmpl, err := template.New("mediainfo").Funcs(tmplFuncs()).ParseFS(tmplFS, "templates/*.html")
+	tmpl, err := parseTemplates(func() *core.Core { return p.core })
 	if err != nil {
 		return fmt.Errorf("mediainfo: parsing templates: %w", err)
 	}

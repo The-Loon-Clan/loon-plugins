@@ -31,7 +31,7 @@
                             {{else if eq .Reason "mislabeled"}}<span class="tag tag--sm">Mislabeled</span>
                             {{else}}<span class="tag tag--sm">{{.Reason}}</span>{{end}}
                         </td>
-                        <td class="fs-sm">{{.Username}}</td>
+                        <td class="fs-sm">{{userTag .Username}}</td>
                         <td class="fs-sm text-muted">{{.Detail}}</td>
                         <td class="fs-sm text-muted text-nowrap">{{.CreatedAt.Format "Jan 02 15:04"}}</td>
                         {{if not $.Resolved}}

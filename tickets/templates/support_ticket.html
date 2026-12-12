@@ -52,7 +52,11 @@
                     <div class="msg-body">{{markdown .Ticket.Body}}</div>
                 </div>
                 <div class="msg-meta text-end">
-                    <span style="color:var(--bs-{{.OwnerRole.Color}});font-weight:600;">{{.Ticket.Username}}</span>
+                    {{/* Names are the site's name widget, each with its own
+                         author's role (resolved by user id in the handler):
+                         the widget owns name colour, the pill only says the
+                         role. */}}
+                    {{userTagRole .Ticket.Username .OwnerRoleName}}
                     <span class="badge bg-{{.OwnerRole.Color}} fs-3xs align-middle">{{.OwnerRole.DisplayName}}</span>
                     &middot; {{.Ticket.CreatedAt.Format "Jan 02, 2006 15:04"}}
                 </div>
@@ -64,13 +68,12 @@
                     <div class="msg-body">{{markdown .Body}}</div>
                 </div>
                 <div class="msg-meta {{if .IsAdmin}}{{else}}text-end{{end}}">
+                    {{userTagRole .Username .AuthorRole}}
                     {{if .IsAdmin}}
-                    <span style="color:var(--bs-danger);font-weight:600;">{{.Username}}</span>
                     <span class="tag tag--danger fs-3xs align-middle">Staff</span>
-                    {{else}}
-                    <span style="color:var(--bs-{{$.OwnerRole.Color}});font-weight:600;">{{.Username}}</span>
-                    <span class="badge bg-{{$.OwnerRole.Color}} fs-3xs align-middle">{{$.OwnerRole.DisplayName}}</span>
-                    {{end}}
+                    {{else}}{{with .AuthorBadge}}
+                    <span class="badge bg-{{.Color}} fs-3xs align-middle">{{.DisplayName}}</span>
+                    {{end}}{{end}}
                     &middot; {{.CreatedAt.Format "Jan 02, 2006 15:04"}}
                 </div>
             </div>

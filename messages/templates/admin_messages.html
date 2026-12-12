@@ -48,7 +48,7 @@
                 <tbody>
                     {{range .Messages}}
                     <tr>
-                        <td>{{.FromName}}</td>
+                        <td>{{if .FromMember}}{{userTag .FromName}}{{else}}{{.FromName}}{{end}}</td>
                         <td>{{.Title}}</td>
                         <td>{{.Target}}</td>
                         <td class="text-nowrap">{{.CreatedAt.Format "Jan 02 15:04"}}</td>

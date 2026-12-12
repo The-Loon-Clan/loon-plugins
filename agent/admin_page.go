@@ -7,6 +7,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/the-loon-clan/loon/core"
+
+	"github.com/the-loon-clan/loon-plugins/pluginapi"
 )
 
 // The admin roster: /admin/p/agents, a loon SlotAdminPage.
@@ -36,7 +38,15 @@ import (
 // agents at /p/agents; an operator who needs to revoke somebody else's has
 // the same tools they had yesterday.
 
-var adminRosterTmpl = template.Must(template.New("agent-admin-roster").Parse(`
+// tagCore is the Core the roster's name widget reads (pluginapi.UserTagFuncs).
+// Set at Provision; nil before that, when the widget still draws a correct
+// chip. Package level because the template below is parsed once, at init.
+var tagCore *core.Core
+
+// The owner column is the site's name widget — role colour, worn name effect,
+// profile link — like every other member name.
+var adminRosterTmpl = template.Must(template.New("agent-admin-roster").
+	Funcs(pluginapi.UserTagFuncs(func() *core.Core { return tagCore })).Parse(`
 <div class="page">
   {{/* No h1: the host's admin-page wrapper renders one above the fragment. */}}
   <p class="ag-intro">Every agent registered on this site. Agents are created
@@ -73,7 +83,7 @@ var adminRosterTmpl = template.Must(template.New("agent-admin-roster").Parse(`
               {{else}}<span class="ag-dot--off" title="offline">&#9679;</span>{{end}}
               {{.Name}}
             </td>
-            <td>{{.Owner}}</td>
+            <td>{{userTag .Owner}}</td>
             <td>
               {{if eq .Status "active"}}<span class="badge bg-success ag-adm__badge">Active</span>
               {{else}}<span class="badge bg-secondary ag-adm__badge">{{.StatusLabel}}</span>{{end}}

@@ -88,6 +88,22 @@ type Request struct {
 // safe direction: it keeps the members' tab about members.
 func (r *Request) Automated() bool { return r.Origin != "" && r.Origin != string(ScopeMember) }
 
+// originBulk is the host's origin for one member's click that filed many rows
+// at once (a release group's "request everything missing"). Like the scope
+// values, the word is the host's.
+const originBulk = "bulk"
+
+// NamesAccount reports whether Username is a member's account name, which the
+// name widget may draw, rather than a label an importer stamped ("nyaa-bot"),
+// which stays text.
+//
+// This is NOT !Automated(). A bulk import is automated in how it was filed,
+// and still files every row under the name of the member who clicked, so
+// those rows name an account. Every other automated origin carries its
+// importer's label. An origin the host invents later lands on the label side:
+// text never links a profile that does not exist.
+func (r *Request) NamesAccount() bool { return !r.Automated() || r.Origin == originBulk }
+
 // Scope is one cut of the open request queue.
 //
 // The board grew a split because its queue stopped describing itself: on

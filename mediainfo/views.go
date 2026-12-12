@@ -17,8 +17,12 @@ import (
 
 // reportVM is one member's report as the page shows it.
 type reportVM struct {
-	ID      int64
+	ID int64
+	// Author is the contributor's username, or the placeholder when it could
+	// not be resolved; Named says which. A username is drawn by the site's one
+	// username widget (the userTag template func), the placeholder as text.
 	Author  string
+	Named   bool
 	When    time.Time
 	Edited  bool
 	Deleted bool
@@ -42,8 +46,10 @@ type shotVM struct {
 	// Source is where the member said it came from, shown as a caption rather
 	// than as the image's address — see the plugin doc on why the two are not
 	// the same thing.
-	Source    string
+	Source string
+	// Author and Named as in reportVM.
 	Author    string
+	Named     bool
 	CanRemove bool
 }
 
@@ -95,11 +101,12 @@ func (p *Plugin) widget(c *gin.Context) (template.HTML, error) {
 			names = got
 		}
 	}
-	who := func(id int64) string {
+	// The name to show, and whether it is a member's username at all.
+	who := func(id int64) (string, bool) {
 		if n := names[id]; n != "" {
-			return n
+			return n, true
 		}
-		return "a member"
+		return "a member", false
 	}
 
 	vms := make([]reportVM, 0, len(reports))
@@ -111,13 +118,14 @@ func (p *Plugin) widget(c *gin.Context) (template.HTML, error) {
 		}
 		rep := r.Report()
 		vm := reportVM{
-			ID: r.ID, Author: who(r.UserID), When: r.CreatedAt,
+			ID: r.ID, When: r.CreatedAt,
 			Edited: r.EditedAt != nil, Deleted: r.Deleted(),
 			Mine:    viewerID != 0 && r.UserID == viewerID,
 			Summary: rep.Summary(),
 			Video:   rep.Of(KindVideo), Audio: rep.Of(KindAudio), Text: rep.Of(KindText),
 			Chapters: rep.Chapters,
 		}
+		vm.Author, vm.Named = who(r.UserID)
 		vm.CanRemove = vm.Mine || staff
 		// A trimmed General section. The whole thing is forty lines of unique
 		// ids and library versions; these five are the ones a reader choosing
@@ -134,10 +142,12 @@ func (p *Plugin) widget(c *gin.Context) (template.HTML, error) {
 
 	shotVMs := make([]shotVM, 0, len(shots))
 	for _, s := range shots {
-		shotVMs = append(shotVMs, shotVM{
-			ID: s.ID, URL: s.CachePath, Source: s.SourceURL, Author: who(s.UserID),
+		vm := shotVM{
+			ID: s.ID, URL: s.CachePath, Source: s.SourceURL,
 			CanRemove: (viewerID != 0 && s.UserID == viewerID) || staff,
-		})
+		}
+		vm.Author, vm.Named = who(s.UserID)
+		shotVMs = append(shotVMs, vm)
 	}
 
 	// The member's own report, to pre-fill the box. Somebody correcting a
@@ -318,6 +328,19 @@ func (p *Plugin) render(name string, data any) (template.HTML, error) {
 		return "", err
 	}
 	return template.HTML(buf.String()), nil
+}
+
+// parseTemplates builds the widget's template set: this plugin's own funcs
+// plus the site's username widget (pluginapi.UserTagFuncs), which draws every
+// contributor's name the way the rest of the site does. getCore is read on
+// every call, so a render with no Core still gets a correct chip from
+// pluginapi's fallback.
+func parseTemplates(getCore func() *core.Core) (*template.Template, error) {
+	funcs := tmplFuncs()
+	for name, fn := range pluginapi.UserTagFuncs(getCore) {
+		funcs[name] = fn
+	}
+	return template.New("mediainfo").Funcs(funcs).ParseFS(tmplFS, "templates/*.html")
 }
 
 func tmplFuncs() template.FuncMap {

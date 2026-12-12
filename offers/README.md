@@ -70,7 +70,10 @@ that hard-coded a role ordering would have quietly taken it.
 
 ## Hooks & Callbacks
 - Host hooks SET: (none).
-- Extensions PUBLISHED / CONSUMED: (none).
+- Extensions PUBLISHED: (none).
+- Extensions CONSUMED: `usertag.render.with` / `usertag.render`, through
+  `pluginapi.UserTagFuncs`, for member names (requesters, claimers, backers,
+  the leaderboard). Absent, pluginapi draws the same chip itself.
 - Notifications are optional `Deps` entries — the row state is the canonical
   event, so a missing notifier degrades the experience without losing the
   outcome.

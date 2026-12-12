@@ -1,9 +1,11 @@
 package magic
 
 import (
-	"html/template"
+	"database/sql"
 	"strings"
 	"testing"
+
+	"github.com/the-loon-clan/loon/core"
 )
 
 // The level curve is the progression contract; a change here is a change to
@@ -84,7 +86,7 @@ func TestApplyDiscountFloor(t *testing.T) {
 // a wrong turn the page points back out of.
 func TestCastFormNeedsATorrentFirst(t *testing.T) {
 	// The plugin's own embedded set, parsed exactly as Provision does.
-	tmpl, err := template.ParseFS(tmplFS, "templates/*.html")
+	tmpl, err := parseTemplates(func() *core.Core { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,5 +132,42 @@ func TestCastFormNeedsATorrentFirst(t *testing.T) {
 	// The history below still renders either way — it is the rest of the page.
 	if !strings.Contains(without, "History") {
 		t.Error("the page lost its history along with the form")
+	}
+}
+
+// The history names each caster with the site's username widget, the chip
+// they have on every other page. A caster who no longer resolves is the
+// "member #N" placeholder, which names no account and stays plain, and so does
+// a cast's target, which this page has only ever shown by id.
+func TestHistoryNamesCastersWithTheSiteWidget(t *testing.T) {
+	tmpl, err := parseTemplates(func() *core.Core { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := strings.Repeat("b", 40)
+	var sb strings.Builder
+	if err := tmpl.ExecuteTemplate(&sb, "magic.html", map[string]any{
+		"MaxHours": 48, "CSRFToken": "tok",
+		"History": []historyRow{
+			{Magic: Magic{ID: 1, InfoHash: hash, Scope: "all", UpRatio: 2, DownRatio: 1},
+				CasterName: "Alice", CasterNamed: true, ShortHash: hash[:12], Status: "Active"},
+			{Magic: Magic{ID: 2, InfoHash: hash, Scope: "user", UpRatio: 1, DownRatio: 0,
+				TargetUserID: sql.NullInt64{Int64: 9, Valid: true}},
+				CasterName: "member #12", ShortHash: hash[:12], Status: "Expired"},
+		},
+	}); err != nil {
+		t.Fatalf("magic.html: %v", err)
+	}
+	out := sb.String()
+	if !strings.Contains(out, `<td><span class="user-tag user-tag--member"><a class="user-tag__link" href="/u/Alice" title="Member">Alice</a></span></td>`) {
+		t.Errorf("the caster is not the site's username chip:\n%s", out)
+	}
+	for _, plain := range []string{"<td>member #12</td>", "<td>Member #9</td>"} {
+		if !strings.Contains(out, plain) {
+			t.Errorf("%q was not left plain:\n%s", plain, out)
+		}
+	}
+	if n := strings.Count(out, "user-tag__link"); n != 1 {
+		t.Errorf("%d chips drawn, want only the one resolved caster", n)
 	}
 }

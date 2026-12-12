@@ -706,7 +706,7 @@
                             </div>
                             {{end}}
                             <div style="font-size:0.73rem;color:var(--text-muted);">
-                                <span>{{.Username}}</span>
+                                <span>{{template "requester-name" .}}</span>
                                 {{/* Which automation filed it. Rendered per ROW
                                      rather than once per tab, because two of
                                      the lists that use this block mix origins
@@ -833,7 +833,7 @@
                             </div>
                             {{end}}
                             <div style="font-size:0.73rem;color:var(--text-muted);">
-                                <span>asked by {{.Username}}</span>
+                                <span>asked by {{template "requester-name" .}}</span>
                                 {{if .AnimeID}} &middot; <a href="/anime/{{deref .AnimeID}}" class="badge bg-warning bg-opacity-25 text-warning" style="font-size:0.65rem;text-decoration:none;">AniDB:{{deref .AnimeID}}</a>{{end}}
                                 {{/* A link that produced no info_hash is still
                                      a lead — the scraper could not read it,
@@ -933,7 +933,7 @@
                             </div>
                             {{end}}
                             <div style="font-size:0.73rem;color:var(--text-muted);">
-                                <span>{{.Username}}</span>
+                                <span>{{template "requester-name" .}}</span>
                                 {{/* Which automation filed it. Rendered per ROW
                                      rather than once per tab, because two of
                                      the lists that use this block mix origins
@@ -1025,7 +1025,7 @@
                                 {{if gt .VoteCount 0}}{{if or .Season .Episodes}} &middot; {{end}}&#9650;{{.VoteCount}}{{end}}
                                 {{if gt .PriorityScore 0}} &middot; {{shortNum .PriorityScore}} pts{{end}}
                             </div>
-                            <div class="cover-date">{{.Username}} &middot; {{.CreatedAt.Format "Jan 02"}}</div>
+                            <div class="cover-date rq-card-by">{{template "requester-name" .}} &middot; {{.CreatedAt.Format "Jan 02"}}</div>
                         </div>
                         {{/* Open Requests are queued by definition (the listing
                              filters fulfilled=false), so no per-card "queued"
@@ -1895,3 +1895,12 @@
     })();
     </script>
 {{end}}
+
+{{/* requester-name: who filed a request, with the Request as dot. A row whose
+     Username is a member's account name draws it with the site's name widget:
+     a member's own request, and a bulk import, which one member's click filed
+     under their own name. Every other automated row's Username is a label its
+     importer stamped, not a member, so it stays text: a chip would colour it
+     as a member and link it to a profile that does not exist. Origin, via
+     NamesAccount, decides — never the label. */}}
+{{define "requester-name"}}{{if .NamesAccount}}{{userTag .Username}}{{else}}{{.Username}}{{end}}{{end}}

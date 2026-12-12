@@ -21,7 +21,7 @@ var t0 = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 // shelf builds the shop for a fixed clock. describe answers per item: a
 // non-nil info makes the item a contributed type.
 func shelf(items []*Item, q shopQuery, infos map[int]*pluginapi.StoreItemTypeInfo, owned map[string]bool) shopView {
-	return buildShop(items, q, t0, "kanri",
+	return buildShop(items, q, t0, shopViewer{Name: "alice"},
 		func(it *Item) *pluginapi.StoreItemTypeInfo { return infos[it.ID] },
 		func(string) map[string]bool { return owned })
 }
@@ -84,7 +84,7 @@ func TestShopShelvesItemsBySectionInAFixedOrder(t *testing.T) {
 	if len(v.Sections) != 5 || v.Sections[0].Label != "Featured" || v.Sections[1].Cards[0].ID != 3 {
 		t.Fatalf("everything view shelves wrong: %+v", v.Sections)
 	}
-	if v.Sections[1].Cards[0].Preview == nil || v.Sections[1].Cards[0].Initial != "K" {
+	if v.Sections[1].Cards[0].Preview == nil || v.Sections[1].Cards[0].Initial != "A" {
 		t.Error("a cosmetic card lost its preview or the viewer's initial")
 	}
 }

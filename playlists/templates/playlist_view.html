@@ -23,6 +23,7 @@
     <div class="panel__body">
         <p class="meta__line">
             {{if .Playlist.Username}}
+            {{/* The owner: the site's one username widget, linked. */}}
             <span class="meta__item">{{userTag .Playlist.Username}}</span>
             {{end}}
             {{with relativeTime .Playlist.UpdatedAt}}<span class="meta__item">updated {{.}}</span>{{end}}

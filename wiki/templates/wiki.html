@@ -98,7 +98,8 @@
                         <div class="ri-title">{{.Title}}</div>
                         <div class="ri-meta">
                             <span class="ri-cat-badge">{{.TopicName}}</span>
-                            {{if .CreatedByUsername}}<span>by {{.CreatedByUsername}}</span>{{end}}
+                            {{/* The item is a link, so the name widget's no-link form. */}}
+                            {{if .CreatedByUsername}}<span>by {{userTagPlain .CreatedByUsername}}</span>{{end}}
                         </div>
                     </div>
                     <span class="ri-when">Updated {{.UpdatedAt.Format "Jan 02"}}</span>

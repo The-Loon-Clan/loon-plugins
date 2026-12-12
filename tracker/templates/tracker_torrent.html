@@ -91,7 +91,7 @@
                     <tbody>
                         {{range .Promotions}}
                         <tr>
-                            <td>{{if .Caster}}{{.Caster}}{{else}}<span class="text-muted">a departed member</span>{{end}}</td>
+                            <td>{{if .Caster}}{{userTag .Caster}}{{else}}<span class="text-muted">a departed member</span>{{end}}</td>
                             <td>{{if eq .Scope "public"}}Everyone{{else if eq .Scope "user"}}One member{{else}}The caster{{end}}</td>
                             <td><span class="tag">{{.UpRatio}}&times; up / {{.DownRatio}}&times; down</span></td>
                             <td>{{if .Until.IsZero}}<span class="text-muted">&mdash;</span>{{else}}{{.Until.Format "2 Jan 2006 15:04"}}{{end}}</td>

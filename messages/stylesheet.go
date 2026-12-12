@@ -115,6 +115,8 @@ const messagesCSS = `/* from inbox.html */
             border-color: var(--primary, var(--blue));
             background: var(--primary-soft, var(--blue-tint-soft));
         }
+        /* Reaches only the system label now: a member's name is the site's
+           name widget, which sets its own colour. */
         .ib-row.is-active .ib-name { color: var(--primary-tint, var(--blue)); }
         .ib-avatar {
             width: 36px; height: 36px;
@@ -139,6 +141,16 @@ const messagesCSS = `/* from inbox.html */
             color: #fff;
         }
         .ib-body { flex: 1; min-width: 0; }
+        /* A member's name here is the site's name widget, which owns its
+           colour; this cell only sizes and truncates it. Two adjustments make
+           the chip fit an ellipsis cell:
+             - it is laid out inline here, because an ellipsis does not shorten
+               an atomic inline (the chip is inline-flex) — it hides it whole;
+             - the padding, pulled back by an equal negative margin, widens the
+               box overflow:hidden clips to, so a worn effect's halo and motes
+               (up to ~0.7em outside the letters) are not cut off, while the
+               text still ends at the old edge.
+           The colour below is for the system label and the ellipsis. */
         .ib-name {
             font-size: 0.88rem;
             font-weight: 600;
@@ -146,7 +158,11 @@ const messagesCSS = `/* from inbox.html */
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            padding: 0.7em;
+            margin: -0.7em;
         }
+        .ib-name .user-tag,
+        .ib-name .user-tag__link { display: inline; }
         .ib-preview {
             font-size: 0.76rem;
             color: var(--text-muted);
