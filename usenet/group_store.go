@@ -3,6 +3,7 @@ package usenet
 import (
 	"context"
 	"database/sql"
+	"strings"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
@@ -80,6 +81,11 @@ func (s *PGStore) allGroups(ctx context.Context, query, backbone string, limit i
 	if limit <= 0 || limit > 5000 {
 		limit = 500
 	}
+	// Escaped so the name search matches literally: '_' is a legal group-name
+	// character and would otherwise match any character, and a '%' would
+	// match every group. The same $1 is also the empty check, which escaping
+	// leaves intact — escapeLike("") is "".
+	nameQuery := escapeLike(query)
 	type row struct {
 		Name      string        `db:"name"`
 		Active    bool          `db:"active"`
@@ -126,7 +132,7 @@ func (s *PGStore) allGroups(ctx context.Context, query, backbone string, limit i
 			 FROM newsgroups g LEFT JOIN nzbs n ON n.group_name = g.name
 			 WHERE ($1 = '' OR g.name ILIKE '%' || $1 || '%')
 			 GROUP BY g.name, g.active, g.retention_days, g.throttle_ms, g.tier, g.sort_order
-			 ORDER BY g.active DESC, `+tierOrderSQL+`, g.sort_order, g.name LIMIT $2`, query, limit, backbone) // sqllint:allow constant tier-rank expression, no input
+			 ORDER BY g.active DESC, `+tierOrderSQL+`, g.sort_order, g.name LIMIT $2`, nameQuery, limit, backbone) // sqllint:allow constant tier-rank expression, no input
 	})
 	if err != nil {
 		return nil, err
@@ -140,6 +146,16 @@ func (s *PGStore) allGroups(ctx context.Context, query, backbone string, limit i
 		}
 	}
 	return out, nil
+}
+
+// escapeLike backslash-escapes the LIKE metacharacters in s so it matches
+// literally inside a pattern: the escaping titleTokens applies to a release
+// search, plus '_', which titleTokens never sees because it splits on it. A
+// Replacer makes one pass and never re-reads its own output, so the backslash
+// it adds before '%' or '_' is not escaped a second time. Backslash is
+// PostgreSQL's default LIKE escape, so no ESCAPE clause is needed.
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
 // groupCount returns the total number of fetched groups (so the picker can show

@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -93,9 +94,11 @@ func (h *Handlers) ReleaseGroupsList(c *gin.Context) {
 		totalPages = 1
 	}
 
-	baseURL := "/release-groups?tab=" + tab
+	baseURL := "/release-groups?tab=" + tab // allowlisted above
 	if query != "" {
-		baseURL += "&q=" + query
+		// Escaped: a raw & or # in the search would add parameters to, or
+		// cut short, every page link.
+		baseURL += "&q=" + url.QueryEscape(query)
 	}
 	baseURL += "&"
 	pg := h.deps.RenderPagination(page, totalPages, baseURL)

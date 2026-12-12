@@ -590,6 +590,19 @@ func (r *PGFlowStore) CountFlowProposalFacets(ctx context.Context) (*FlowProposa
 	return f, nil
 }
 
+// escapeLike backslash-escapes the LIKE metacharacters in s so it matches
+// literally inside a pattern. A value bound as $N is never SQL injection, but
+// inside ILIKE its '%' and '_' are still wildcards and its '\' is still the
+// escape character: a search for "Re_Zero" also matched "ReXZero", and "%%%"
+// matched every row. Backslash first, or it would escape the escapes.
+// Backslash is PostgreSQL's default LIKE escape, so no ESCAPE clause is needed.
+func escapeLike(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `%`, `\%`)
+	s = strings.ReplaceAll(s, `_`, `\_`)
+	return s
+}
+
 // SearchSimilarProposals powers the "did you mean…" hint on the new
 // Feature Requests form. Returns up to N user-added rows whose label
 // matches the query via case-insensitive ILIKE — duplicate detection
@@ -603,7 +616,9 @@ func (r *PGFlowStore) SearchSimilarProposals(ctx context.Context, query string, 
 	if limit <= 0 || limit > 10 {
 		limit = 5
 	}
-	pattern := "%" + q + "%"
+	// Escaped: the query is whatever a member is typing into a title, and a
+	// '%' or '_' in it is a character they meant, not a wildcard.
+	pattern := "%" + escapeLike(q) + "%"
 	var out []*FlowProposal
 	err := r.db.SelectContext(ctx, &out, `
 		SELECT n.id, n.kind, n.label, n.description, n.x, n.y, n.data_json,
